@@ -155,13 +155,21 @@ MP_DINGTALK_TOKEN=
 
 ### 项目产物目录
 
-默认按 uni-app 的约定自动查找，无需手动配置：
+默认按 uni-app 与 HBuilderX 的约定自动查找，无需手动配置：
 
 ```
 dist/build/<platform>
 dist/dev/<platform>
 dist/<platform>
+unpackage/dist/build/<platform>
+unpackage/dist/dev/<platform>
 ```
+
+`dist` 是 CLI 项目的产物目录。`unpackage` 是 HBuilderX 项目的产物目录。uni-app x 项目的产物在 `unpackage` 下。
+
+按上面的顺序取第一个存在的目录。`dist` 与 `unpackage` 同时存在时，`dist` 优先。
+
+uni-app x 目前只支持微信小程序（`mp-weixin`，HBuilder 4.41+）和支付宝小程序（`mp-alipay`，HBuilder 5.31+）。
 
 也可以在全局或平台级别显式指定：
 
