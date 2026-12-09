@@ -21,15 +21,18 @@ describe('constants', () => {
     }
   })
 
-  it('每个平台都有一个 dist/ 下的默认产物目录', () => {
+  it('每个平台都有 dist/ 与 unpackage/ 下的默认产物目录', () => {
     for (const platform of PLATFORMS) {
       const paths = DEFAULT_PROJECT_PATHS[platform]
 
       expect(paths.length).toBeGreaterThan(1)
-      // 按优先级排列，首位应当是 uni-app 默认的构建产物目录
+      // 按优先级排列，首位应当是 CLI 项目的构建产物目录
       expect(paths[0]).toBe(`dist/build/${platform}`)
+      expect(paths).toContain(`unpackage/dist/build/${platform}`)
+      expect(paths).toContain(`unpackage/dist/dev/${platform}`)
       for (const path of paths) {
-        expect(path).toMatch(/^dist\//)
+        expect(path).toMatch(/^(?:dist|unpackage\/dist)\//)
+        expect(path.endsWith(`/${platform}`)).toBe(true)
       }
     }
   })

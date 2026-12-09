@@ -222,7 +222,9 @@ export function resolvePlatforms(config: ResolvedConfig): Platform[] {
  * 解析某个平台的项目产物目录。
  *
  * 优先使用平台级 `projectPath`，其次使用全局 `projectPath`，
- * 最后按 uni-app 的约定查找 `dist/build/<platform>` 等目录。
+ * 最后按约定查找产物目录：CLI 项目在 `dist/build/<platform>` 等目录，
+ * HBuilderX 项目在 `unpackage/dist/build/<platform>` 等目录。
+ * 两类目录都存在时，`dist` 优先。
  */
 export function resolveProjectPath(
   platform: Platform,

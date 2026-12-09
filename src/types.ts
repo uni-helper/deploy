@@ -211,7 +211,7 @@ export interface DeployConfig {
   'version'?: string
   /** 版本发布描述 */
   'desc'?: string
-  /** 目标项目目录，对所有小程序生效，默认为各平台在 `dist/build` 下的产物目录 */
+  /** 目标项目目录，对所有小程序生效；默认自动查找 `dist` 或 `unpackage` 下的产物目录 */
   'projectPath'?: string
   /**
    * 默认操作的平台。
