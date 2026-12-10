@@ -1,3 +1,5 @@
+import type { ResolvedConfig } from '../src/types'
+
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -231,6 +233,32 @@ describe('resolveProjectPath', () => {
     const config = { cwd, 'mp-alipay': { appid: 'y' } } as any
 
     expect(resolveProjectPath('mp-alipay', config)).toBe(join(cwd, 'dist/dev/mp-alipay'))
+  })
+
+  it('只有 HBuilderX 产物时回退到 unpackage/dist/build/<platform>', async () => {
+    await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
+
+    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+
+    expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'unpackage/dist/build/mp-weixin'))
+  })
+
+  it('同时存在 dist 与 unpackage 产物时优先 dist/build', async () => {
+    await mkdir(join(cwd, 'dist/build/mp-weixin'), { recursive: true })
+    await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
+
+    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+
+    expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/build/mp-weixin'))
+  })
+
+  it('dist/dev 优先于 unpackage/dist/build', async () => {
+    await mkdir(join(cwd, 'dist/dev/mp-weixin'), { recursive: true })
+    await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
+
+    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+
+    expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/dev/mp-weixin'))
   })
 
   it('任何候选目录都不存在时返回 undefined', () => {

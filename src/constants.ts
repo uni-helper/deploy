@@ -22,14 +22,29 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 
 export type DeployAction = 'open' | 'preview' | 'upload'
 
-/** 各平台默认的项目产物目录，按优先级排列 */
+/** 单个平台的候选产物目录，按优先级排列 */
+function defaultProjectPaths(platform: Platform): string[] {
+  return [
+    `dist/build/${platform}`,
+    `dist/dev/${platform}`,
+    `dist/${platform}`,
+    `unpackage/dist/build/${platform}`,
+    `unpackage/dist/dev/${platform}`,
+  ]
+}
+
+/**
+ * 各平台默认的项目产物目录，按优先级排列。
+ *
+ * `dist` 是 CLI 项目的产物目录。`unpackage` 是 HBuilderX 项目的产物目录，uni-app x 的产物也放在这里。
+ */
 export const DEFAULT_PROJECT_PATHS: Record<Platform, string[]> = {
-  'mp-weixin': ['dist/build/mp-weixin', 'dist/dev/mp-weixin', 'dist/mp-weixin'],
-  'mp-alipay': ['dist/build/mp-alipay', 'dist/dev/mp-alipay', 'dist/mp-alipay'],
-  'mp-toutiao': ['dist/build/mp-toutiao', 'dist/dev/mp-toutiao', 'dist/mp-toutiao'],
-  'mp-baidu': ['dist/build/mp-baidu', 'dist/dev/mp-baidu', 'dist/mp-baidu'],
-  'mp-jd': ['dist/build/mp-jd', 'dist/dev/mp-jd', 'dist/mp-jd'],
-  'mp-dingtalk': ['dist/build/mp-dingtalk', 'dist/dev/mp-dingtalk', 'dist/mp-dingtalk'],
+  'mp-weixin': defaultProjectPaths('mp-weixin'),
+  'mp-alipay': defaultProjectPaths('mp-alipay'),
+  'mp-toutiao': defaultProjectPaths('mp-toutiao'),
+  'mp-baidu': defaultProjectPaths('mp-baidu'),
+  'mp-jd': defaultProjectPaths('mp-jd'),
+  'mp-dingtalk': defaultProjectPaths('mp-dingtalk'),
 }
 
 /** unconfig 读取的配置文件前缀 */
