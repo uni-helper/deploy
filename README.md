@@ -22,7 +22,7 @@ uni-app 小程序构建产物自动化部署工具。支持在构建完成后自
 
 ## 安装
 
-> 需要 Node.js >= 20.19.0（`cac` 依赖 `CustomEvent` 等较新的运行时 API）。
+> 需要 Node.js >= 22.0.0（`jimp` 依赖 Node.js 22+）。
 
 ```sh
 # npm
@@ -257,7 +257,9 @@ import { deploy, open, preview, upload } from '@uni-helper/deploy'
 const results = await upload({ platform: 'mp-weixin' })
 
 // 生成预览二维码
-await preview({ platform: ['mp-weixin', 'mp-alipay'] })
+await preview({
+  platform: ['mp-weixin', 'mp-alipay']
+})
 
 // 打开开发者工具
 await open({ platform: 'mp-weixin' })
@@ -365,7 +367,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - run: pnpm install

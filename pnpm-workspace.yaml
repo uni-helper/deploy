@@ -33,32 +33,33 @@ packages:
 # 依赖版本统一收敛到这里，package.json 只写 `catalog:` 引用，
 # 避免同一个包在多处出现版本漂移；与 uni-helper 其它仓库保持一致。
 catalog:
-  cac: ^7.1.0
+  cac: ^7.1.1
   consola: ^3.4.2
-  dotenv: ^17.4.2
-  dotenv-expand: ^13.0.0
-  jimp: ^1.6.1
+  dotenv: ^18.0.10
+  dotenv-expand: ^1000.0.0
+  jimp: ^2.3.0
   jsqr: ^1.4.0
   qrcode: ^1.5.4
-  strip-json-comments: ^5.0.3
+  strip-json-comments: ^5.1.0
   unconfig: ^7.5.0
 
 catalogs:
   # 构建与代码质量
   cli:
-    '@antfu/eslint-config': ^9.5.1
+    '@antfu/eslint-config': ^10.0.0
     bumpp: ^12.3.0
-    eslint: ^10.12.0
-    lint-staged: ^17.6.0
+    eslint: ^10.16.0
+    lint-staged: ^17.7.0
     publint: ^0.3.25
     simple-git-hooks: ^2.14.0
-    tsdown: ^0.23.1
-    typescript: ^5.9.3
+    tsdown: ^0.23.9
+    typescript: ^6.0.3
   # 测试
   testing:
-    vitest: ^3.2.6
+    vite: ^8.4.2
+    vitest: ^5.1.2
     vitest-package-exports: ^1.2.0
   # 类型声明
   types:
-    '@types/node': ^24.19.2
+    '@types/node': ^26.6.11
     '@types/qrcode': ^1.5.6

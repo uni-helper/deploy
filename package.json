@@ -2,7 +2,7 @@
   "name": "@uni-helper/deploy",
   "type": "module",
   "version": "0.2.0",
-  "packageManager": "pnpm@10.34.1",
+  "packageManager": "pnpm@10.34.9",
   "description": "uni-app 小程序构建产物自动化部署工具，支持 CLI 与 SDK 两种调用方式",
   "author": "FliPPeDround <flippedround@qq.com>",
   "license": "MIT",
@@ -43,7 +43,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsdown",
@@ -107,6 +107,7 @@
     "simple-git-hooks": "catalog:cli",
     "tsdown": "catalog:cli",
     "typescript": "catalog:cli",
+    "vite": "catalog:testing",
     "vitest": "catalog:testing",
     "vitest-package-exports": "catalog:testing"
   },
