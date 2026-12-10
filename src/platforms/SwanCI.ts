@@ -50,7 +50,9 @@ export default class SwanCI extends BaseCI {
     catch (error) {
       throw new Error(
         '请安装依赖 swan-toolkit 后重试：\n  npm install -D swan-toolkit',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
   }

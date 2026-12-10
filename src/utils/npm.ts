@@ -20,7 +20,12 @@ export function resolvePackage(packageName: string, cwd: string): string {
   }
 
   try {
-    const resolved = require.resolve(packageName, { paths: [cwd, process.cwd()] })
+    const resolved = require.resolve(packageName, {
+      paths: [
+        cwd,
+        process.cwd(),
+      ],
+    })
     cache.set(key, resolved)
     return resolved
   }

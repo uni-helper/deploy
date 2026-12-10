@@ -51,9 +51,18 @@ export function findField<T = string>(candidates: Array<{ file: string, path: st
  */
 export function getVersion(cwd: string): string | undefined {
   return findField<string>([
-    { file: 'src/manifest.json', path: ['versionName'] },
-    { file: 'manifest.json', path: ['versionName'] },
-    { file: 'package.json', path: ['version'] },
+    {
+      file: 'src/manifest.json',
+      path: ['versionName'],
+    },
+    {
+      file: 'manifest.json',
+      path: ['versionName'],
+    },
+    {
+      file: 'package.json',
+      path: ['version'],
+    },
   ], cwd)
 }
 
@@ -62,5 +71,7 @@ export function getVersion(cwd: string): string | undefined {
  */
 export function findDir(candidates: string[], cwd: string): string | undefined {
   const file = candidates.find(candidate => existsSync(resolve(cwd, candidate)))
-  return file ? resolve(cwd, file) : undefined
+  return file
+    ? resolve(cwd, file)
+    : undefined
 }

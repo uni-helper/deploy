@@ -109,14 +109,18 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
 
   const inlineConfig: DeployUserConfig = {
     ...options.config,
-    ...(options.cwd ? { cwd: options.cwd } : {}),
+    ...(options.cwd
+      ? { cwd: options.cwd }
+      : {}),
   }
 
   const config = await loadConfig(inlineConfig, cwd, { configFile: options.configFile })
   const action = options.action ?? 'upload'
 
   const platforms = options.platform
-    ? normalizePlatforms(Array.isArray(options.platform) ? options.platform : [options.platform])
+    ? normalizePlatforms(Array.isArray(options.platform)
+        ? options.platform
+        : [options.platform])
     : resolvePlatforms(config)
 
   if (!platforms.length) {
@@ -161,7 +165,9 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
 
     let result: DeployResult
     try {
-      result = action === 'preview' ? await ci.preview() : await ci.upload()
+      result = action === 'preview'
+        ? await ci.preview()
+        : await ci.upload()
     }
     catch (error) {
       result = failure(platform, action, config, error)
@@ -238,7 +244,9 @@ function failure(
   config: ResolvedConfig,
   error: unknown,
 ): DeployResult {
-  const caught = error instanceof Error ? error : new Error(String(error))
+  const caught = error instanceof Error
+    ? error
+    : new Error(String(error))
 
   return {
     platform,

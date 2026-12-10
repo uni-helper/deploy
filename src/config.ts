@@ -180,8 +180,15 @@ export async function loadConfig(
  */
 async function loadConfigFile(cwd: string, configFile?: string): Promise<DeployUserConfig> {
   const sources = configFile
-    ? [{ files: configFile, extensions: [''] }]
-    : [{ files: CONFIG_FILE_NAME, extensions: CONFIG_FILE_EXTENSIONS }]
+    ? [
+        {
+          files: configFile,
+          extensions: [''],
+        },
+      ]
+    : [
+        { files: CONFIG_FILE_NAME, extensions: CONFIG_FILE_EXTENSIONS },
+      ]
 
   try {
     const { config } = await loadUnconfig<DeployConfigFile>({
@@ -199,7 +206,9 @@ async function loadConfigFile(cwd: string, configFile?: string): Promise<DeployU
   catch (error) {
     // 配置文件里抛错时应当中断，而不是静默降级
     throw new Error(
-      `读取配置文件失败：${error instanceof Error ? error.message : String(error)}`,
+      `读取配置文件失败：${error instanceof Error
+        ? error.message
+        : String(error)}`,
       { cause: error },
     )
   }

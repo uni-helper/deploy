@@ -28,7 +28,9 @@ export default class JdCI extends BaseCI {
     catch (error) {
       throw new Error(
         '请安装依赖 jd-miniprogram-ci 后重试：\n  npm install -D jd-miniprogram-ci',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
   }

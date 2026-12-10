@@ -44,7 +44,9 @@ function resolveConfigOption(options: CommonCliOptions): string | false | undefi
 
   if (typeof options.config === 'string') {
     const value = options.config.trim()
-    return value === '' || value === 'false' ? false : value
+    return value === '' || value === 'false'
+      ? false
+      : value
   }
 
   return undefined
@@ -73,12 +75,16 @@ function parsePlatformOption(platform: string | string[] | undefined): Platform[
     return undefined
   }
 
-  const list = (Array.isArray(platform) ? platform : [platform])
+  const list = (Array.isArray(platform)
+    ? platform
+    : [platform])
     .flatMap(item => String(item).split(','))
     .map(item => item.trim())
     .filter(Boolean)
 
-  return list.length ? normalizePlatforms(list) : undefined
+  return list.length
+    ? normalizePlatforms(list)
+    : undefined
 }
 
 /**
@@ -147,7 +153,9 @@ async function run(action: DeployAction, options: CommonCliOptions, platform?: P
     }
   }
   catch (error) {
-    logger.error(error instanceof Error ? error.message : String(error))
+    logger.error(error instanceof Error
+      ? error.message
+      : String(error))
     process.exitCode = 1
   }
 }
@@ -192,11 +200,15 @@ cli
     const cwd = options.cwd ?? process.cwd()
 
     try {
-      const config = await loadConfig({}, cwd, { configFile: resolveConfigOption(options) })
+      const config = await loadConfig({}, cwd, {
+        configFile: resolveConfigOption(options),
+      })
       logger.log(JSON.stringify(config, null, 2))
     }
     catch (error) {
-      logger.error(error instanceof Error ? error.message : String(error))
+      logger.error(error instanceof Error
+        ? error.message
+        : String(error))
       process.exitCode = 1
     }
   })
@@ -217,6 +229,8 @@ try {
   await cli.runMatchedCommand()
 }
 catch (error) {
-  logger.error(error instanceof Error ? error.message : String(error))
+  logger.error(error instanceof Error
+    ? error.message
+    : String(error))
   process.exit(1)
 }

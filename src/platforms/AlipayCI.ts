@@ -30,7 +30,9 @@ export default class AlipayCI extends BaseCI {
     catch (error) {
       throw new Error(
         '请安装依赖 minidev 后重试：\n  npm install -D minidev',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
 
@@ -67,11 +69,15 @@ export default class AlipayCI extends BaseCI {
     try {
       await this.minidev.minidev.startIde({
         project: this.projectPath,
-        ...(devToolsInstallPath ? { appPath: devToolsInstallPath } : {}),
+        ...(devToolsInstallPath
+          ? { appPath: devToolsInstallPath }
+          : {}),
       })
     }
     catch (error) {
-      throw new Error(`启动开发者工具失败：${toError(error).message}`, { cause: toError(error) })
+      throw new Error(`启动开发者工具失败：${toError(error).message}`, {
+        cause: toError(error),
+      })
     }
   }
 
@@ -133,7 +139,9 @@ export default class AlipayCI extends BaseCI {
 
       // 注意：这是二维码的线上图片地址，不是二维码中的内容
       const qrcodeUrl = result.experienceQrCodeUrl
-      const qrcodeContent = qrcodeUrl ? await readQrcodeImageContent(qrcodeUrl) : ''
+      const qrcodeContent = qrcodeUrl
+        ? await readQrcodeImageContent(qrcodeUrl)
+        : ''
       const uploadQrcodePath = join(this.projectPath, 'upload.png')
 
       if (qrcodeContent) {

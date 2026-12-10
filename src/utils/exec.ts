@@ -35,7 +35,9 @@ export async function runCommand(command: string, args: string[] = []): Promise<
     return {
       stdout: err.stdout ?? '',
       stderr: err.stderr ?? err.message,
-      exitCode: typeof err.code === 'number' ? err.code : 1,
+      exitCode: typeof err.code === 'number'
+        ? err.code
+        : 1,
     }
   }
 }

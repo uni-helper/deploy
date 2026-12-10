@@ -28,7 +28,9 @@ export default class TTCI extends BaseCI {
     catch (error) {
       throw new Error(
         '请安装依赖 tt-ide-cli 后重试：\n  npm install -D tt-ide-cli',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
   }
@@ -45,11 +47,15 @@ export default class TTCI extends BaseCI {
     logger.start(`启动${this.label}开发者工具...`, this.projectPath)
 
     try {
-      await this.tt.open({ project: { path: this.projectPath } })
+      await this.tt.open({
+        project: { path: this.projectPath },
+      })
       logger.success('打开 IDE 成功')
     }
     catch (error) {
-      throw new Error(`打开 IDE 失败：${toError(error).message}`, { cause: toError(error) })
+      throw new Error(`打开 IDE 失败：${toError(error).message}`, {
+        cause: toError(error),
+      })
     }
   }
 
@@ -72,7 +78,9 @@ export default class TTCI extends BaseCI {
       await printQrcode2Terminal(qrContent)
       logger.info(
         `预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是：${qrContent}${
-          previewResult.expireTime ? `，过期时间：${new Date(previewResult.expireTime * 1000).toLocaleString()}` : ''}`,
+          previewResult.expireTime
+            ? `，过期时间：${new Date(previewResult.expireTime * 1000).toLocaleString()}`
+            : ''}`,
       )
 
       return this.previewResult({
@@ -106,7 +114,9 @@ export default class TTCI extends BaseCI {
       await printQrcode2Terminal(qrContent)
       logger.info(
         `体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrContent}"${
-          uploadResult.expireTime ? `，过期时间：${new Date(uploadResult.expireTime * 1000).toLocaleString()}` : ''}`,
+          uploadResult.expireTime
+            ? `，过期时间：${new Date(uploadResult.expireTime * 1000).toLocaleString()}`
+            : ''}`,
       )
 
       return this.uploadResult({

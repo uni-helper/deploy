@@ -40,7 +40,9 @@ describe('loadConfig', () => {
       config: {
         // @uni-helper/unh 的字段，本工具必须忽略
         platform: { default: 'h5' },
-        deploy: { 'mp-weixin': { appid: 'wx0000000000000000' } },
+        deploy: {
+          'mp-weixin': { appid: 'wx0000000000000000' },
+        },
       },
       sources: [],
     })
@@ -53,7 +55,9 @@ describe('loadConfig', () => {
 
   it('配置文件中没有 deploy 字段时按无配置处理', async () => {
     loadConfigMock.mockResolvedValue({
-      config: { platform: { default: 'h5' } },
+      config: {
+        platform: { default: 'h5' },
+      },
       sources: [],
     })
 
@@ -63,7 +67,12 @@ describe('loadConfig', () => {
   })
 
   it('deploy 字段不是对象时按无配置处理', async () => {
-    loadConfigMock.mockResolvedValue({ config: { deploy: ['mp-weixin'] }, sources: [] })
+    loadConfigMock.mockResolvedValue({
+      config: {
+        deploy: ['mp-weixin'],
+      },
+      sources: [],
+    })
 
     const config = await loadConfig({}, cwd)
 
@@ -72,7 +81,9 @@ describe('loadConfig', () => {
 
   it('内联配置优先级高于配置文件', async () => {
     loadConfigMock.mockResolvedValue({
-      config: { deploy: { desc: '来自配置文件', version: '1.0.0' } },
+      config: {
+        deploy: { desc: '来自配置文件', version: '1.0.0' },
+      },
       sources: [],
     })
 
@@ -95,7 +106,12 @@ describe('loadConfig', () => {
 
     expect(loadConfigMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        sources: [{ files: 'custom.config.ts', extensions: [''] }],
+        sources: [
+          {
+            files: 'custom.config.ts',
+            extensions: [''],
+          },
+        ],
       }),
     )
   })
@@ -153,7 +169,11 @@ describe('loadConfig', () => {
 
   it('环境变量未设置时不会覆盖平台配置', async () => {
     loadConfigMock.mockResolvedValue({
-      config: { deploy: { 'mp-weixin': { appid: 'wx0000000000000000' } } },
+      config: {
+        deploy: {
+          'mp-weixin': { appid: 'wx0000000000000000' },
+        },
+      },
       sources: [],
     })
 
@@ -167,7 +187,11 @@ describe('loadConfig', () => {
 describe('resolvePlatforms', () => {
   it('显式配置 platforms 时以其为准', () => {
     expect(
-      resolvePlatforms({ cwd, 'platforms': ['mp-baidu', 'mp-jd'], 'mp-weixin': { appid: 'wx' } } as any),
+      resolvePlatforms({
+        cwd,
+        'platforms': ['mp-baidu', 'mp-jd'],
+        'mp-weixin': { appid: 'wx' },
+      } as any),
     ).toEqual(['mp-baidu', 'mp-jd'])
   })
 
@@ -188,7 +212,11 @@ describe('resolvePlatforms', () => {
 
   it('platforms 为空数组时回退到自动识别', () => {
     expect(
-      resolvePlatforms({ cwd, 'platforms': [], 'mp-jd': { privateKey: 'k' } } as any),
+      resolvePlatforms({
+        cwd,
+        'platforms': [],
+        'mp-jd': { privateKey: 'k' },
+      } as any),
     ).toEqual(['mp-jd'])
   })
 })
@@ -205,7 +233,11 @@ describe('resolveProjectPath', () => {
   })
 
   it('未配置平台级 projectPath 时使用全局 projectPath', () => {
-    const config = { cwd, 'projectPath': 'dist/global', 'mp-weixin': { appid: 'wx' } } as any
+    const config = {
+      cwd,
+      'projectPath': 'dist/global',
+      'mp-weixin': { appid: 'wx' },
+    } as any
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/global'))
   })
@@ -213,7 +245,10 @@ describe('resolveProjectPath', () => {
   it('都未配置时按 uni-app 约定查找 dist/build/<platform>', async () => {
     await mkdir(join(cwd, 'dist/build/mp-weixin'), { recursive: true })
 
-    const config = { cwd, 'mp-weixin': { appid: 'wx' } } as any
+    const config = {
+      cwd,
+      'mp-weixin': { appid: 'wx' },
+    } as any
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/build/mp-weixin'))
   })
@@ -222,7 +257,10 @@ describe('resolveProjectPath', () => {
     await mkdir(join(cwd, 'dist/build/mp-weixin'), { recursive: true })
     await mkdir(join(cwd, 'dist/dev/mp-weixin'), { recursive: true })
 
-    const config = { cwd, 'mp-weixin': { appid: 'wx' } } as any
+    const config = {
+      cwd,
+      'mp-weixin': { appid: 'wx' },
+    } as any
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/build/mp-weixin'))
   })
@@ -230,7 +268,10 @@ describe('resolveProjectPath', () => {
   it('只有 dist/dev 时回退到 dev 目录', async () => {
     await mkdir(join(cwd, 'dist/dev/mp-alipay'), { recursive: true })
 
-    const config = { cwd, 'mp-alipay': { appid: 'y' } } as any
+    const config = {
+      cwd,
+      'mp-alipay': { appid: 'y' },
+    } as any
 
     expect(resolveProjectPath('mp-alipay', config)).toBe(join(cwd, 'dist/dev/mp-alipay'))
   })
@@ -238,7 +279,10 @@ describe('resolveProjectPath', () => {
   it('只有 HBuilderX 产物时回退到 unpackage/dist/build/<platform>', async () => {
     await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
 
-    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+    const config = {
+      cwd,
+      'mp-weixin': { appid: 'wx' },
+    } satisfies ResolvedConfig
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'unpackage/dist/build/mp-weixin'))
   })
@@ -247,7 +291,10 @@ describe('resolveProjectPath', () => {
     await mkdir(join(cwd, 'dist/build/mp-weixin'), { recursive: true })
     await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
 
-    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+    const config = {
+      cwd,
+      'mp-weixin': { appid: 'wx' },
+    } satisfies ResolvedConfig
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/build/mp-weixin'))
   })
@@ -256,13 +303,19 @@ describe('resolveProjectPath', () => {
     await mkdir(join(cwd, 'dist/dev/mp-weixin'), { recursive: true })
     await mkdir(join(cwd, 'unpackage/dist/build/mp-weixin'), { recursive: true })
 
-    const config = { cwd, 'mp-weixin': { appid: 'wx' } } satisfies ResolvedConfig
+    const config = {
+      cwd,
+      'mp-weixin': { appid: 'wx' },
+    } satisfies ResolvedConfig
 
     expect(resolveProjectPath('mp-weixin', config)).toBe(join(cwd, 'dist/dev/mp-weixin'))
   })
 
   it('任何候选目录都不存在时返回 undefined', () => {
-    const config = { cwd, 'mp-toutiao': { email: 'a@b.c' } } as any
+    const config = {
+      cwd,
+      'mp-toutiao': { email: 'a@b.c' },
+    } as any
 
     expect(resolveProjectPath('mp-toutiao', config)).toBeUndefined()
   })

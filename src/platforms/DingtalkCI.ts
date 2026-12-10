@@ -34,7 +34,9 @@ export default class DingtalkCI extends BaseCI {
       throw new Error(
         '请安装依赖 dingtalk-miniapp-opensdk 后重试，该依赖用于 CI 预览、上传钉钉小程序：\n'
         + '  npm install -D dingtalk-miniapp-opensdk',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
 
@@ -74,7 +76,9 @@ export default class DingtalkCI extends BaseCI {
       throw new Error(
         '请安装依赖 minidev 后重试，该依赖用于编译后自动打开小程序开发者工具：\n'
         + '  npm install -D minidev',
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
 
@@ -84,11 +88,15 @@ export default class DingtalkCI extends BaseCI {
       await minidev.minidev.startIde({
         project: this.projectPath,
         projectType,
-        ...(devToolsInstallPath ? { appPath: devToolsInstallPath } : {}),
+        ...(devToolsInstallPath
+          ? { appPath: devToolsInstallPath }
+          : {}),
       })
     }
     catch (error) {
-      throw new Error(`启动开发者工具失败：${toError(error).message}`, { cause: toError(error) })
+      throw new Error(`启动开发者工具失败：${toError(error).message}`, {
+        cause: toError(error),
+      })
     }
   }
 

@@ -60,7 +60,10 @@ describe('createCI', () => {
     return {
       cwd: process.cwd(),
       projectPath: 'dist',
-      ...Object.fromEntries(platforms.map(platform => [platform, { appid: 'x' }])),
+      ...Object.fromEntries(platforms.map(platform => [
+        platform,
+        { appid: 'x' },
+      ])),
     } as any
   }
 
@@ -81,7 +84,10 @@ describe('createCI', () => {
   })
 
   it('找不到构建产物目录时提示先执行构建', () => {
-    const config = { 'cwd': process.cwd(), 'mp-weixin': { appid: 'x' } } as any
+    const config = {
+      'cwd': process.cwd(),
+      'mp-weixin': { appid: 'x' },
+    } as any
     expect(() => createCI('mp-weixin', config)).toThrow(/找不到 "mp-weixin" 的构建产物目录/)
   })
 })

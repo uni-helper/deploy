@@ -107,7 +107,9 @@ export default abstract class BaseCI {
       projectPath: this.projectPath,
       qrCodeContent: qrCode.qrCodeContent ?? '',
       qrCodeLocalPath: qrCode.qrCodeLocalPath ?? '',
-      error: error == null ? undefined : toError(error),
+      error: error == null
+        ? undefined
+        : toError(error),
     }
   }
 
@@ -144,5 +146,7 @@ export function toError(error: unknown): Error {
   if (error instanceof Error) {
     return error
   }
-  return new Error(typeof error === 'string' ? error : JSON.stringify(error))
+  return new Error(typeof error === 'string'
+    ? error
+    : JSON.stringify(error))
 }

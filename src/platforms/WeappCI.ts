@@ -39,7 +39,9 @@ export default class WeappCI extends BaseCI {
     catch (error) {
       throw new Error(
         `请安装依赖 miniprogram-ci 后重试：\n  npm install -D miniprogram-ci`,
-        { cause: toError(error) },
+        {
+          cause: toError(error),
+        },
       )
     }
 
@@ -131,7 +133,9 @@ export default class WeappCI extends BaseCI {
     }
 
     const extInfo = `本次上传 ${(allPackageInfo.size / 1024).toFixed(2)}kb${
-      mainPackageInfo ? `，其中主包 ${(mainPackageInfo.size / 1024).toFixed(2)}kb` : ''}`
+      mainPackageInfo
+        ? `，其中主包 ${(mainPackageInfo.size / 1024).toFixed(2)}kb`
+        : ''}`
 
     logger.success(`${extInfo}`)
   }
