@@ -1,7 +1,7 @@
 {
   "name": "@uni-helper/deploy",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packageManager": "pnpm@10.34.1",
   "description": "uni-app 小程序构建产物自动化部署工具，支持 CLI 与 SDK 两种调用方式",
   "author": "FliPPeDround <flippedround@qq.com>",
