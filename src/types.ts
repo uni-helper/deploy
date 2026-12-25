@@ -37,8 +37,8 @@ export interface WeappSetting {
 
 /** 微信小程序配置 */
 export interface MpWeixinConfig extends PlatformBaseConfig {
-  /** 小程序 / 小游戏的 appid */
-  appid: string
+  /** 小程序 / 小游戏的 appid（预览、上传时必填，仅打开开发者工具无需配置） */
+  appid?: string
   /** 私钥文件路径，与 `privateKey` 二选一 */
   privateKeyPath?: string
   /** 私钥文本内容，与 `privateKeyPath` 二选一 */
@@ -67,10 +67,10 @@ export interface ToutiaoSetting {
 
 /** 字节跳动小程序配置 */
 export interface MpToutiaoConfig extends PlatformBaseConfig {
-  /** 绑定的邮箱账号 */
-  email: string
-  /** 密码 */
-  password: string
+  /** 绑定的邮箱账号（预览、上传时必填，仅打开开发者工具无需配置） */
+  email?: string
+  /** 密码（预览、上传时必填，仅打开开发者工具无需配置） */
+  password?: string
   /** 编译设置 */
   setting?: ToutiaoSetting
 }
@@ -104,10 +104,10 @@ export type AlipayClientType
 
 /** 支付宝系列小程序配置 */
 export interface MpAlipayConfig extends PlatformBaseConfig {
-  /** 小程序 appid */
-  appid: string
-  /** 工具 id */
-  toolId: string
+  /** 小程序 appid（预览、上传时必填，仅打开开发者工具无需配置） */
+  appid?: string
+  /** 工具 id（预览、上传鉴权时必填，仅打开开发者工具无需配置） */
+  toolId?: string
   /** 私钥文件路径，与 `privateKey` 二选一 */
   privateKeyPath?: string
   /** 私钥文本内容，与 `privateKeyPath` 二选一 */
@@ -137,10 +137,10 @@ export type DingtalkProjectType
 
 /** 钉钉小程序配置 */
 export interface MpDingtalkConfig extends PlatformBaseConfig {
-  /** 钉钉小程序 appid，即钉钉开放平台后台应用管理的 MiniAppId */
-  appid: string
-  /** 令牌，从钉钉后台获取 */
-  token: string
+  /** 钉钉小程序 appid，即钉钉开放平台后台应用管理的 MiniAppId（预览、上传时必填，仅打开开发者工具无需配置） */
+  appid?: string
+  /** 令牌，从钉钉后台获取（预览、上传时必填，仅打开开发者工具无需配置） */
+  token?: string
   /** 小程序开发者工具安装路径 */
   devToolsInstallPath?: string
   /** 钉钉应用类型，默认为 `dingtalk-biz`（企业内部应用） */
@@ -149,8 +149,8 @@ export interface MpDingtalkConfig extends PlatformBaseConfig {
 
 /** 百度小程序配置 */
 export interface MpBaiduConfig extends PlatformBaseConfig {
-  /** 有该小程序发布权限的登录密钥 */
-  token: string
+  /** 有该小程序发布权限的登录密钥（预览、上传时必填，仅打开开发者工具无需配置） */
+  token?: string
   /** 最低基础库版本，默认为 `3.350.6` */
   minSwanVersion?: string
   /** 小程序开发者工具安装路径 */

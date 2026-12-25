@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpBaiduConfig } from '../types'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -41,8 +42,17 @@ export default class SwanCI extends BaseCI {
     return this.platformConfig as MpBaiduConfig
   }
 
-  init(): void {
+  init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
+
+    // open 直接使用开发者工具自带的 cli，不需要 swan-toolkit 与 token
+    if (action === 'open') {
+      return
+    }
+
+    if (!this.options.token) {
+      throw new Error('"mp-baidu" 需要配置 token')
+    }
 
     try {
       this.swanBin = resolvePackage('swan-toolkit/bin/swan', this.cwd)
@@ -75,6 +85,11 @@ export default class SwanCI extends BaseCI {
   }
 
   async preview(): Promise<DeployResult> {
+    const token = this.options.token
+    if (!token) {
+      throw new Error('"mp-baidu" 需要配置 token')
+    }
+
     const previewQrcodePath = join(this.projectPath, 'preview.png')
     logger.start(`预览${this.label}`)
 
@@ -83,7 +98,7 @@ export default class SwanCI extends BaseCI {
       '--project-path',
       this.projectPath,
       '--token',
-      this.options.token,
+      token,
       '--min-swan-version',
       this.options.minSwanVersion || '3.350.6',
       '--json',
@@ -115,6 +130,11 @@ export default class SwanCI extends BaseCI {
   }
 
   async upload(): Promise<DeployResult> {
+    const token = this.options.token
+    if (!token) {
+      throw new Error('"mp-baidu" 需要配置 token')
+    }
+
     logger.start(`上传体验版代码到${this.label}后台`)
     logger.info(`本次上传版本号为："${this.version}"，上传描述为："${this.desc}"`)
 
@@ -123,7 +143,7 @@ export default class SwanCI extends BaseCI {
       '--project-path',
       this.projectPath,
       '--token',
-      this.options.token,
+      token,
       '--release-version',
       this.version,
       '--min-swan-version',

@@ -1,4 +1,4 @@
-import type { Platform } from './constants'
+import type { DeployAction, Platform } from './constants'
 import type { DeployResult, PlatformConfig, QrCodeResult, ResolvedConfig } from './types'
 
 import { existsSync } from 'node:fs'
@@ -116,9 +116,11 @@ export default abstract class BaseCI {
   /**
    * 初始化，在实例化后由调用方显式执行。
    *
+   * 默认按上传场景初始化并校验凭据；传入 `'open'` 时只准备打开开发者工具
+   * 所需的依赖与路径，不要求上传凭据和预览、上传专用的 CI 包。
    * 这里才去解析各平台的可选依赖，保证依赖缺失时能给出清晰的提示。
    */
-  abstract init(): void | Promise<void>
+  abstract init(action?: DeployAction): void | Promise<void>
 
   /** 打开小程序开发者工具 */
   abstract open(): void | Promise<void>

@@ -35,22 +35,23 @@ pnpm install @uni-helper/deploy -D
 yarn add @uni-helper/deploy -D
 ```
 
-各平台的官方 CI 依赖体积较大且并非必装，因此被列为可选的 `peerDependencies`，请按需安装：
+各平台的官方 CI 依赖体积较大且并非必装，因此被列为可选的 `peerDependencies`，请按动作按需安装：
 
-| 平台 | 需要安装的依赖 |
-| --- | --- |
-| 微信小程序 | `miniprogram-ci` |
-| 支付宝小程序 | `minidev` |
-| 字节跳动小程序 | `tt-ide-cli` |
-| 百度小程序 | `swan-toolkit` |
-| 京东小程序 | `jd-miniprogram-ci` |
-| 钉钉小程序 | `dingtalk-miniapp-opensdk` |
+| 平台 | 预览 / 上传依赖 | `open`（打开开发者工具）依赖 |
+| --- | --- | --- |
+| 微信小程序 | `miniprogram-ci` | 无（直接调用开发者工具 `cli`，需开启服务端口） |
+| 支付宝小程序 | `minidev` | `minidev` |
+| 字节跳动小程序 | `tt-ide-cli` | `tt-ide-cli` |
+| 百度小程序 | `swan-toolkit` | 无（直接调用开发者工具 `cli`） |
+| 京东小程序 | `jd-miniprogram-ci` | 不支持 `open` |
+| 钉钉小程序 | `dingtalk-miniapp-opensdk` | `minidev`（与支付宝共用开发者工具） |
 
 ```sh
+# 仅在需要预览 / 上传微信小程序时安装
 pnpm install miniprogram-ci -D
 ```
 
-未安装对应依赖时，命令会给出明确的安装提示并以非 `0` 退出码结束，不会中断整个进程。
+未安装当前动作对应依赖时，命令会给出明确的安装提示并以非 `0` 退出码结束，不会中断整个进程。`open` 不要求配置上传私钥、`appid`、`token` 等凭据，也不要求在 `unh.config.ts` 中配置 `deploy.<平台>`（但仍需显式指定 `--platform` 或传入 `platform`，并能找到产物目录）。
 
 ## 配置文件
 
@@ -224,6 +225,8 @@ uni-deploy preview --platform mp-weixin
 uni-deploy open --platform mp-weixin
 ```
 
+`open` 只准备打开开发者工具所需的依赖与路径，不校验上传私钥、`appid`、`token` 等预览 / 上传凭据，也不会加载 `miniprogram-ci`、`swan-toolkit`、`dingtalk-miniapp-opensdk` 等仅部署用到的包。未在 `deploy` 下配置平台字段时，记得用 `--platform` 指定平台（并通过 `projectPath` 或约定产物目录找到构建产物）。
+
 ### 其它命令
 
 ```sh
@@ -310,8 +313,15 @@ import { createCI, loadConfig } from '@uni-helper/deploy'
 const config = await loadConfig()
 const ci = createCI('mp-weixin', config)
 
-await ci.init()
+await ci.init() // 等价于 ci.init('upload')，会加载部署 CI 包并校验凭据
 await ci.upload()
+```
+
+只打开开发者工具时可传 `ci.init('open')`，不会校验上传凭据，也不要求安装部署专用的 CI 包：
+
+```ts
+await ci.init('open')
+await ci.open()
 ```
 
 ### 返回值
@@ -384,7 +394,8 @@ jobs:
 
 ```ts
 interface MpWeixinConfig {
-  appid: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  appid?: string
   /** 与 privateKey 二选一 */
   privateKeyPath?: string
   /** 与 privateKeyPath 二选一 */
@@ -412,8 +423,10 @@ interface MpWeixinConfig {
 
 ```ts
 interface MpAlipayConfig {
-  appid: string
-  toolId: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  appid?: string
+  /** 预览、上传鉴权时必填；仅 open 无需配置 */
+  toolId?: string
   /** 与 privateKey 二选一 */
   privateKeyPath?: string
   /** 与 privateKeyPath 二选一 */
@@ -433,8 +446,10 @@ interface MpAlipayConfig {
 
 ```ts
 interface MpToutiaoConfig {
-  email: string
-  password: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  email?: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  password?: string
   setting?: {
     /** 跳过域名检查 */
     skipDomainCheck?: boolean
@@ -446,7 +461,8 @@ interface MpToutiaoConfig {
 
 ```ts
 interface MpBaiduConfig {
-  token: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  token?: string
   /** 最低基础库版本，默认为 3.350.6 */
   minSwanVersion?: string
 }
@@ -470,8 +486,10 @@ interface MpJdConfig {
 
 ```ts
 interface MpDingtalkConfig {
-  appid: string
-  token: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  appid?: string
+  /** 预览、上传时必填；仅 open 无需配置 */
+  token?: string
   /** 默认为 dingtalk-biz（企业内部应用） */
   projectType?: DingtalkProjectType
 }

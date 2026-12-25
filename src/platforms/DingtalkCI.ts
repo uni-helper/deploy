@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpDingtalkConfig } from '../types'
 import type { MiniAppOpenSDK } from '../types/internal'
 
@@ -24,8 +25,20 @@ export default class DingtalkCI extends BaseCI {
     return this.platformConfig as MpDingtalkConfig
   }
 
-  init(): void {
+  init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
+
+    // open 走 minidev（在 open 内按需加载），不需要 opensdk 与 token
+    if (action === 'open') {
+      return
+    }
+
+    if (!this.options.appid) {
+      throw new Error('"mp-dingtalk" 需要配置 appid')
+    }
+    if (!this.options.token) {
+      throw new Error('"mp-dingtalk" 需要配置 token')
+    }
 
     try {
       this.sdk = loadPackage('dingtalk-miniapp-opensdk', this.cwd).sdk
@@ -106,12 +119,17 @@ export default class DingtalkCI extends BaseCI {
    * 特性：CI 内部会自己打印二维码；预览版不会上传到后台，只有预览码作为入口访问。
    */
   async preview(): Promise<DeployResult> {
+    const appid = this.options.appid
+    if (!appid) {
+      throw new Error('"mp-dingtalk" 需要配置 appid')
+    }
+
     try {
       logger.start(`预览${this.label}`)
 
       const previewUrl = await this.sdk.previewBuild({
         project: this.projectPath,
-        miniAppId: this.options.appid,
+        miniAppId: appid,
         page: this.entryPage,
         query: '',
         ignoreHttpReqPermission: true,
@@ -152,6 +170,11 @@ export default class DingtalkCI extends BaseCI {
    * 等待官方支持：https://github.com/open-dingtalk/dingtalk-design-cli/issues/34
    */
   async upload(): Promise<DeployResult> {
+    const appid = this.options.appid
+    if (!appid) {
+      throw new Error('"mp-dingtalk" 需要配置 appid')
+    }
+
     try {
       logger.start(`上传代码到${this.label}后台`)
       logger.info(`本次上传版本号为："${this.version}"`)
@@ -160,7 +183,7 @@ export default class DingtalkCI extends BaseCI {
 
       const result = await this.sdk.miniUpload({
         project: this.projectPath,
-        miniAppId: this.options.appid,
+        miniAppId: appid,
         packageVersion: this.version,
         onProgressUpdate(info) {
           const status = info.status

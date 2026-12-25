@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpWeixinConfig } from '../types'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -30,8 +31,15 @@ export default class WeappCI extends BaseCI {
     return this.platformConfig as MpWeixinConfig
   }
 
-  async init(): Promise<void> {
+  async init(action: DeployAction = 'upload'): Promise<void> {
     this.assertProjectPath()
+
+    this.devToolsInstallPath = this.options.devToolsInstallPath || defaultDevToolsPath()
+
+    // open 直接调用开发者工具 cli，不需要 miniprogram-ci、appid 和私钥
+    if (action === 'open') {
+      return
+    }
 
     try {
       this.ci = loadPackage('miniprogram-ci', this.cwd)
@@ -47,6 +55,10 @@ export default class WeappCI extends BaseCI {
 
     const { appid, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
 
+    if (!appid) {
+      throw new Error('"mp-weixin" 需要配置 appid')
+    }
+
     let privateKey = configuredPrivateKey
     if (!privateKey) {
       if (!configuredPrivateKeyPath) {
@@ -60,8 +72,6 @@ export default class WeappCI extends BaseCI {
       privateKey = await readFile(privateKeyPath, 'utf-8')
     }
 
-    this.devToolsInstallPath = this.options.devToolsInstallPath || defaultDevToolsPath()
-
     this.project = new this.ci.Project({
       appid,
       type: this.options.type ?? 'miniProgram',
@@ -73,16 +83,17 @@ export default class WeappCI extends BaseCI {
 
   async open(): Promise<void> {
     const isWindows = process.platform === 'win32'
+    const devToolsInstallPath = this.devToolsInstallPath || this.options.devToolsInstallPath || defaultDevToolsPath()
     const cliPath = join(
-      this.devToolsInstallPath,
+      devToolsInstallPath,
       isWindows ? 'cli.bat' : 'Contents/MacOS/cli',
     )
 
-    if (!existsSync(this.devToolsInstallPath)) {
-      throw new Error(`微信开发者工具安装路径不存在：${this.devToolsInstallPath}`)
+    if (!existsSync(devToolsInstallPath)) {
+      throw new Error(`微信开发者工具安装路径不存在：${devToolsInstallPath}`)
     }
 
-    if (!(await this.isIdePortEnabled())) {
+    if (!(await this.isIdePortEnabled(devToolsInstallPath))) {
       throw new Error(
         '工具的服务端口已关闭。要使用命令行调用工具，请打开工具 -> 设置 -> 安全设置，将服务端口开启。'
         + '详细信息: https://developers.weixin.qq.com/miniprogram/dev/devtools/cli.html',
@@ -97,11 +108,11 @@ export default class WeappCI extends BaseCI {
   }
 
   /** 通过 .ide-status 文件判断开发者工具的服务端口是否开启 */
-  private async isIdePortEnabled(): Promise<boolean> {
+  private async isIdePortEnabled(devToolsInstallPath: string): Promise<boolean> {
     const isWindows = process.platform === 'win32'
     const installPath = isWindows
-      ? this.devToolsInstallPath
-      : `${this.devToolsInstallPath}/Contents/MacOS`
+      ? devToolsInstallPath
+      : `${devToolsInstallPath}/Contents/MacOS`
 
     const md5 = createHash('md5').update(installPath).digest('hex')
     const ideStatusFile = join(

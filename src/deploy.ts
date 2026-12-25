@@ -137,8 +137,12 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
 
     let ci: BaseCI
     try {
-      ci = createCI(platform, config)
-      await ci.init()
+      // open 不要求配置 deploy.<platform>，缺省平台配置按空对象兜底
+      const ciConfig = action === 'open' && config[platform] == null
+        ? { ...config, [platform]: {} }
+        : config
+      ci = createCI(platform, ciConfig)
+      await ci.init(action)
     }
     catch (error) {
       const result = failure(platform, action, config, error)
@@ -217,6 +221,8 @@ export function preview(options: Omit<DeployOptions, 'action'> = {}): Promise<De
 
 /**
  * 打开小程序开发者工具。
+ *
+ * 仅校验产物目录与打开动作本身需要的依赖，不要求配置平台凭据或安装上传专用的 CI 包。
  *
  * @example
  * ```ts

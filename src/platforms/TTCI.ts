@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpToutiaoConfig } from '../types'
 
 import { join } from 'node:path'
@@ -19,8 +20,12 @@ export default class TTCI extends BaseCI {
     return this.platformConfig as MpToutiaoConfig
   }
 
-  init(): void {
+  init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
+
+    if (action !== 'open' && (!this.options.email || !this.options.password)) {
+      throw new Error('"mp-toutiao" 需要配置 email 和 password')
+    }
 
     try {
       this.tt = loadPackage('tt-ide-cli', this.cwd)

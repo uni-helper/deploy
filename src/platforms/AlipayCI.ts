@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpAlipayConfig } from '../types'
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -21,7 +22,7 @@ export default class AlipayCI extends BaseCI {
     return this.platformConfig as MpAlipayConfig
   }
 
-  init(): void {
+  init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
 
     try {
@@ -36,7 +37,19 @@ export default class AlipayCI extends BaseCI {
       )
     }
 
-    const { toolId, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+    // open 只调 minidev.startIde，不需要鉴权私钥、toolId、appid
+    if (action === 'open') {
+      return
+    }
+
+    const { appid, toolId, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+
+    if (!appid) {
+      throw new Error('"mp-alipay" 需要配置 appid')
+    }
+    if (!toolId) {
+      throw new Error('"mp-alipay" 需要配置 toolId')
+    }
 
     let privateKey = configuredPrivateKey
     if (!privateKey) {
