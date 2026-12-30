@@ -6,22 +6,30 @@ import { Jimp } from 'jimp'
 import jsQR from 'jsqr'
 import QRCode from 'qrcode'
 
+const REMOTE_URL_RE = /^(?:https?:|data:)/i
+const QR_FETCH_TIMEOUT_MS = 30_000
+
 /**
  * 读取二维码图片中的文本内容。
  *
- * 传入本地路径时直接读取文件，传入网络地址时先下载再解析。
+ * 传入本地路径时直接读取文件，传入网络地址或 data URI 时先下载再解析。
  *
  * @param image 图片路径或网络地址
  */
 export async function readQrcodeImageContent(image: string): Promise<string> {
   let input: Buffer | string = image
 
-  if (!existsSync(image)) {
-    const response = await fetch(image)
+  if (REMOTE_URL_RE.test(image)) {
+    const response = await fetch(image, {
+      signal: AbortSignal.timeout(QR_FETCH_TIMEOUT_MS),
+    })
     if (!response.ok) {
       throw new Error(`下载二维码图片失败：${response.status} ${response.statusText}`)
     }
     input = Buffer.from(await response.arrayBuffer())
+  }
+  else if (!existsSync(image)) {
+    throw new Error(`二维码图片文件不存在：${image}`)
   }
 
   const parsed = await Jimp.read(input)

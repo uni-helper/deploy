@@ -11,13 +11,34 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 
 import { loadPackage } from '../utils/npm'
-import { generateQrcodeImageFile, printQrcode2Terminal, readQrcodeImageContent } from '../utils/qrcode'
+import { readQrcodeImageContent } from '../utils/qrcode'
 
 /** 微信开发者工具的默认安装路径 */
 function defaultDevToolsPath(): string {
   return process.platform === 'darwin'
     ? '/Applications/wechatwebdevtools.app'
     : 'C:\\Program Files (x86)\\Tencent\\微信web开发者工具'
+}
+
+/** 计算微信开发者工具 `.ide-status` 文件路径，规范化末尾分隔符避免 MD5 失配 */
+export function resolveWeappIdeStatusPath(
+  devToolsInstallPath: string,
+  platform: NodeJS.Platform,
+  homeDir: string,
+): string {
+  const normalized = devToolsInstallPath.replace(/(?<=.)[\\/]+$/, '')
+  const isWindows = platform === 'win32'
+  const installPath = isWindows
+    ? normalized
+    : `${normalized}/Contents/MacOS`
+
+  const md5 = createHash('md5').update(installPath).digest('hex')
+  return join(
+    homeDir,
+    isWindows
+      ? `AppData/Local/微信开发者工具/User Data/${md5}/Default/.ide-status`
+      : `Library/Application Support/微信开发者工具/${md5}/Default/.ide-status`,
+  )
 }
 
 export default class WeappCI extends BaseCI {
@@ -34,30 +55,17 @@ export default class WeappCI extends BaseCI {
   async init(action: DeployAction = 'upload'): Promise<void> {
     this.assertProjectPath()
 
-    this.devToolsInstallPath = this.options.devToolsInstallPath || defaultDevToolsPath()
+    this.devToolsInstallPath = (this.options.devToolsInstallPath || defaultDevToolsPath()).replace(/(?<=.)[\\/]+$/, '')
 
     // open 直接调用开发者工具 cli，不需要 miniprogram-ci、appid 和私钥
     if (action === 'open') {
       return
     }
 
-    try {
-      this.ci = loadPackage('miniprogram-ci', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        `请安装依赖 miniprogram-ci 后重试：\n  npm install -D miniprogram-ci`,
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.ci = loadPackage('miniprogram-ci', this.cwd)
 
-    const { appid, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
-
-    if (!appid) {
-      throw new Error('"mp-weixin" 需要配置 appid')
-    }
+    const { privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+    const appid = this.assertOption(this.options.appid, 'appid')
 
     let privateKey = configuredPrivateKey
     if (!privateKey) {
@@ -83,7 +91,7 @@ export default class WeappCI extends BaseCI {
 
   async open(): Promise<void> {
     const isWindows = process.platform === 'win32'
-    const devToolsInstallPath = this.devToolsInstallPath || this.options.devToolsInstallPath || defaultDevToolsPath()
+    const devToolsInstallPath = (this.devToolsInstallPath || this.options.devToolsInstallPath || defaultDevToolsPath()).replace(/(?<=.)[\\/]+$/, '')
     const cliPath = join(
       devToolsInstallPath,
       isWindows ? 'cli.bat' : 'Contents/MacOS/cli',
@@ -109,17 +117,10 @@ export default class WeappCI extends BaseCI {
 
   /** 通过 .ide-status 文件判断开发者工具的服务端口是否开启 */
   private async isIdePortEnabled(devToolsInstallPath: string): Promise<boolean> {
-    const isWindows = process.platform === 'win32'
-    const installPath = isWindows
-      ? devToolsInstallPath
-      : `${devToolsInstallPath}/Contents/MacOS`
-
-    const md5 = createHash('md5').update(installPath).digest('hex')
-    const ideStatusFile = join(
+    const ideStatusFile = resolveWeappIdeStatusPath(
+      devToolsInstallPath,
+      process.platform,
       homedir(),
-      isWindows
-        ? `AppData/Local/微信开发者工具/User Data/${md5}/Default/.ide-status`
-        : `Library/Application Support/微信开发者工具/${md5}/Default/.ide-status`,
     )
 
     if (!existsSync(ideStatusFile)) {
@@ -175,17 +176,21 @@ export default class WeappCI extends BaseCI {
       let qrContent = ''
       try {
         qrContent = await readQrcodeImageContent(previewQrcodePath)
-        await printQrcode2Terminal(qrContent)
-        logger.info(`预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是：${qrContent}`)
       }
       catch (error) {
         logger.error(`获取预览二维码失败：${toError(error).message}`)
       }
 
-      return this.previewResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: previewQrcodePath,
+      const qrCode = await this.emitQrCode(qrContent, previewQrcodePath, {
+        print: true,
+        writeFile: false,
       })
+
+      if (qrCode.qrCodeContent) {
+        logger.info(`预览二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是：${qrCode.qrCodeContent}`)
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
@@ -214,18 +219,14 @@ export default class WeappCI extends BaseCI {
       const qrContent = `https://open.weixin.qq.com/sns/getexpappinfo?appid=${this.options.appid}#wechat-redirect`
       const uploadQrcodePath = join(this.projectPath, 'upload.png')
 
-      try {
-        await printQrcode2Terminal(qrContent)
-        await generateQrcodeImageFile(uploadQrcodePath, qrContent)
-        logger.info(`体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrContent}"`)
-        logger.info('可能需要您前往微信后台，将当前上传版本设置为"体验版"')
-        logger.info('若本次上传的 robot 机器人和上次一致，并且之前已经在微信后台设置其为"体验版"，则本次无需再次设置')
+      const qrCode = await this.emitQrCode(qrContent, uploadQrcodePath)
+      if (qrCode.qrCodeLocalPath) {
+        logger.info(`体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath}"，二维码内容是："${qrCode.qrCodeContent}"`)
       }
-      catch (error) {
-        logger.error(`体验二维码生成失败：${toError(error).message}`)
-      }
+      logger.info('可能需要您前往微信后台，将当前上传版本设置为"体验版"')
+      logger.info('若本次上传的 robot 机器人和上次一致，并且之前已经在微信后台设置其为"体验版"，则本次无需再次设置')
 
-      return this.uploadResult({ qrCodeContent: qrContent, qrCodeLocalPath: uploadQrcodePath })
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`上传失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

@@ -8,7 +8,7 @@ import { logger } from '../logger'
 import { compareVersion } from '../utils/compareVersion'
 import { loadPackage } from '../utils/npm'
 
-import { generateQrcodeImageFile, printQrcode2Terminal, readQrcodeImageContent } from '../utils/qrcode'
+import { readQrcodeImageContent } from '../utils/qrcode'
 
 /**
  * 支付宝系列小程序 CI。
@@ -25,31 +25,16 @@ export default class AlipayCI extends BaseCI {
   init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
 
-    try {
-      this.minidev = loadPackage('minidev', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 minidev 后重试：\n  npm install -D minidev',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.minidev = loadPackage('minidev', this.cwd)
 
     // open 只调 minidev.startIde，不需要鉴权私钥、toolId、appid
     if (action === 'open') {
       return
     }
 
-    const { appid, toolId, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
-
-    if (!appid) {
-      throw new Error('"mp-alipay" 需要配置 appid')
-    }
-    if (!toolId) {
-      throw new Error('"mp-alipay" 需要配置 toolId')
-    }
+    const { privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+    this.assertOption(this.options.appid, 'appid')
+    const toolId = this.assertOption(this.options.toolId, 'toolId')
 
     let privateKey = configuredPrivateKey
     if (!privateKey) {
@@ -109,17 +94,23 @@ export default class AlipayCI extends BaseCI {
 
       const previewQrcodePath = join(this.projectPath, 'preview.png')
       // 注意：这是二维码的线上图片地址，不是二维码中的内容
-      const qrcodeUrl = previewResult.qrcodeUrl
-      const qrcodeContent = await readQrcodeImageContent(qrcodeUrl)
+      const qrcodeUrl = previewResult?.qrcodeUrl
+      let qrcodeContent = ''
+      if (qrcodeUrl) {
+        try {
+          qrcodeContent = await readQrcodeImageContent(qrcodeUrl)
+        }
+        catch (error) {
+          logger.error(`获取预览二维码失败：${toError(error).message}`)
+        }
+      }
 
-      await printQrcode2Terminal(qrcodeContent)
-      await generateQrcodeImageFile(previewQrcodePath, qrcodeContent)
-      logger.info(`预览版二维码已生成，存储在："${previewQrcodePath}"，二维码内容是："${qrcodeContent}"`)
+      const qrCode = await this.emitQrCode(qrcodeContent, previewQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`预览版二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
 
-      return this.previewResult({
-        qrCodeContent: qrcodeContent,
-        qrCodeLocalPath: previewQrcodePath,
-      })
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
@@ -151,22 +142,24 @@ export default class AlipayCI extends BaseCI {
       })
 
       // 注意：这是二维码的线上图片地址，不是二维码中的内容
-      const qrcodeUrl = result.experienceQrCodeUrl
-      const qrcodeContent = qrcodeUrl
-        ? await readQrcodeImageContent(qrcodeUrl)
-        : ''
+      const qrcodeUrl = result?.experienceQrCodeUrl
       const uploadQrcodePath = join(this.projectPath, 'upload.png')
-
-      if (qrcodeContent) {
-        await printQrcode2Terminal(qrcodeContent)
-        await generateQrcodeImageFile(uploadQrcodePath, qrcodeContent)
-        logger.info(`体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrcodeContent}"`)
+      let qrcodeContent = ''
+      if (qrcodeUrl) {
+        try {
+          qrcodeContent = await readQrcodeImageContent(qrcodeUrl)
+        }
+        catch (error) {
+          logger.error(`获取体验版二维码失败：${toError(error).message}`)
+        }
       }
 
-      return this.uploadResult({
-        qrCodeContent: qrcodeContent,
-        qrCodeLocalPath: qrcodeContent ? uploadQrcodePath : '',
-      })
+      const qrCode = await this.emitQrCode(qrcodeContent, uploadQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath || uploadQrcodePath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
+
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`体验版上传失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

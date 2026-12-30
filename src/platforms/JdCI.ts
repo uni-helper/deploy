@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpJdConfig } from '../types'
 
 import { join } from 'node:path'
@@ -5,7 +6,7 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 import { loadPackage } from '../utils/npm'
 
-import { generateQrcodeImageFile, printQrcode2Terminal, readQrcodeImageContent } from '../utils/qrcode'
+import { readQrcodeImageContent } from '../utils/qrcode'
 
 /**
  * 京东小程序 CI。
@@ -19,29 +20,24 @@ export default class JdCI extends BaseCI {
     return this.platformConfig as MpJdConfig
   }
 
-  init(): void {
+  init(action?: DeployAction): void {
     this.assertProjectPath()
 
-    try {
-      this.jdCi = loadPackage('jd-miniprogram-ci', this.cwd)
+    if (action === 'open') {
+      return
     }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 jd-miniprogram-ci 后重试：\n  npm install -D jd-miniprogram-ci',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+
+    this.assertOption(this.options.privateKey, 'privateKey')
+    this.jdCi = loadPackage('jd-miniprogram-ci', this.cwd)
   }
 
   async open(): Promise<void> {
-    logger.warn('京东小程序不支持 "open" 动作打开开发者工具')
+    throw new Error('京东小程序不支持 "open" 动作打开开发者工具')
   }
 
   async preview(): Promise<DeployResult> {
     const { privateKey, ignores } = this.options
-    const previewQrcodePath = join(this.projectPath, 'preview.jpg')
+    const previewQrcodePath = join(this.projectPath, 'preview.png')
 
     try {
       logger.start(`预览${this.label}`)
@@ -56,15 +52,22 @@ export default class JdCI extends BaseCI {
         ignores,
       })
 
-      const qrcodeContent = await readQrcodeImageContent(result.imgUrl)
-      await generateQrcodeImageFile(previewQrcodePath, qrcodeContent)
-      await printQrcode2Terminal(qrcodeContent)
-      logger.info(`预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是："${qrcodeContent}"`)
+      let qrcodeContent = ''
+      if (result?.imgUrl) {
+        try {
+          qrcodeContent = await readQrcodeImageContent(result.imgUrl)
+        }
+        catch (error) {
+          logger.error(`获取预览二维码失败：${toError(error).message}`)
+        }
+      }
 
-      return this.previewResult({
-        qrCodeContent: qrcodeContent,
-        qrCodeLocalPath: previewQrcodePath,
-      })
+      const qrCode = await this.emitQrCode(qrcodeContent, previewQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`预览二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
@@ -74,7 +77,7 @@ export default class JdCI extends BaseCI {
 
   async upload(): Promise<DeployResult> {
     const { privateKey, robot, ignores } = this.options
-    const uploadQrcodePath = join(this.projectPath, 'upload.jpg')
+    const uploadQrcodePath = join(this.projectPath, 'upload.png')
 
     try {
       logger.start(`上传代码到${this.label}后台`)
@@ -90,15 +93,22 @@ export default class JdCI extends BaseCI {
         ignores,
       })
 
-      const qrcodeContent = await readQrcodeImageContent(result.imgUrl)
-      await generateQrcodeImageFile(uploadQrcodePath, qrcodeContent)
-      await printQrcode2Terminal(qrcodeContent)
-      logger.info(`体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrcodeContent}"`)
+      let qrcodeContent = ''
+      if (result?.imgUrl) {
+        try {
+          qrcodeContent = await readQrcodeImageContent(result.imgUrl)
+        }
+        catch (error) {
+          logger.error(`获取体验版二维码失败：${toError(error).message}`)
+        }
+      }
 
-      return this.uploadResult({
-        qrCodeContent: qrcodeContent,
-        qrCodeLocalPath: uploadQrcodePath,
-      })
+      const qrCode = await this.emitQrCode(qrcodeContent, uploadQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath || uploadQrcodePath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
+
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`上传失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

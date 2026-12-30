@@ -8,7 +8,6 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 
 import { loadPackage } from '../utils/npm'
-import { generateQrcodeImageFile } from '../utils/qrcode'
 
 /**
  * 钉钉小程序 CI。
@@ -33,25 +32,14 @@ export default class DingtalkCI extends BaseCI {
       return
     }
 
-    if (!this.options.appid) {
-      throw new Error('"mp-dingtalk" 需要配置 appid')
-    }
-    if (!this.options.token) {
-      throw new Error('"mp-dingtalk" 需要配置 token')
-    }
+    this.assertOption(this.options.appid, 'appid')
+    const token = this.assertOption(this.options.token, 'token')
 
-    try {
-      this.sdk = loadPackage('dingtalk-miniapp-opensdk', this.cwd).sdk
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 dingtalk-miniapp-opensdk 后重试，该依赖用于 CI 预览、上传钉钉小程序：\n'
-        + '  npm install -D dingtalk-miniapp-opensdk',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.sdk = loadPackage(
+      'dingtalk-miniapp-opensdk',
+      this.cwd,
+      '该依赖用于 CI 预览、上传钉钉小程序',
+    ).sdk
 
     if (!this.sdk) {
       throw new Error('dingtalk-miniapp-opensdk 未导出 sdk，请确认依赖版本')
@@ -60,7 +48,7 @@ export default class DingtalkCI extends BaseCI {
     this.sdk.setConfig({
       appKey: '',
       appSecret: '',
-      accessToken: this.options.token,
+      accessToken: token,
       host: 'https://oapi.dingtalk.com',
     })
 
@@ -81,19 +69,11 @@ export default class DingtalkCI extends BaseCI {
   async open(): Promise<void> {
     const { devToolsInstallPath, projectType = 'dingtalk-biz' } = this.options
 
-    let minidev: any
-    try {
-      minidev = loadPackage('minidev', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 minidev 后重试，该依赖用于编译后自动打开小程序开发者工具：\n'
-        + '  npm install -D minidev',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    const minidev = loadPackage(
+      'minidev',
+      this.cwd,
+      '该依赖用于编译后自动打开小程序开发者工具',
+    )
 
     logger.start(`启动${this.label}开发者工具...`, this.projectPath)
 
@@ -149,13 +129,15 @@ export default class DingtalkCI extends BaseCI {
       })
 
       const previewQrcodePath = join(this.projectPath, 'preview.png')
-      await generateQrcodeImageFile(previewQrcodePath, previewUrl)
-      logger.info(`预览版二维码已生成，存储在："${previewQrcodePath}"，二维码内容是："${previewUrl}"`)
-
-      return this.previewResult({
-        qrCodeContent: previewUrl,
-        qrCodeLocalPath: previewQrcodePath,
+      const qrCode = await this.emitQrCode(previewUrl ?? '', previewQrcodePath, {
+        print: false,
+        writeFile: true,
       })
+      if (qrCode.qrCodeLocalPath) {
+        logger.info(`预览版二维码已生成，存储在："${qrCode.qrCodeLocalPath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

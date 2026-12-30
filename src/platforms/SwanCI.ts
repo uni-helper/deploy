@@ -9,8 +9,6 @@ import { logger } from '../logger'
 import { runCommand } from '../utils/exec'
 import { resolvePackage } from '../utils/npm'
 
-import { generateQrcodeImageFile, printQrcode2Terminal } from '../utils/qrcode'
-
 interface UploadResponse {
   fileSize: {
     main: number
@@ -50,21 +48,8 @@ export default class SwanCI extends BaseCI {
       return
     }
 
-    if (!this.options.token) {
-      throw new Error('"mp-baidu" 需要配置 token')
-    }
-
-    try {
-      this.swanBin = resolvePackage('swan-toolkit/bin/swan', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 swan-toolkit 后重试：\n  npm install -D swan-toolkit',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.assertOption(this.options.token, 'token')
+    this.swanBin = resolvePackage('swan-toolkit/bin/swan', this.cwd)
   }
 
   /**
@@ -93,7 +78,8 @@ export default class SwanCI extends BaseCI {
     const previewQrcodePath = join(this.projectPath, 'preview.png')
     logger.start(`预览${this.label}`)
 
-    const result = await runCommand(this.swanBin, [
+    const result = await runCommand(process.execPath, [
+      this.swanBin,
       'preview',
       '--project-path',
       this.projectPath,
@@ -105,27 +91,24 @@ export default class SwanCI extends BaseCI {
     ])
 
     if (result.exitCode !== 0) {
-      const error = new Error(result.stderr.split('\n')[0] || '预览失败')
+      const error = new Error(result.stderr.trim() || result.stdout.trim() || '预览失败')
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${error.message}`)
       return this.failureResult(error, 'preview')
     }
 
     try {
-      const stdout = JSON.parse(result.stdout)
-      const qrContent = stdout.list[0].url as string
+      const stdout = JSON.parse(result.stdout) as { list?: Array<{ url?: string }> }
+      const qrContent = stdout?.list?.[0]?.url ?? ''
+      const qrCode = await this.emitQrCode(qrContent, previewQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`预览二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是：${qrCode.qrCodeContent}`)
+      }
 
-      await printQrcode2Terminal(qrContent)
-      await generateQrcodeImageFile(previewQrcodePath, qrContent)
-      logger.info(`预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是：${qrContent}`)
-
-      return this.previewResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: previewQrcodePath,
-      })
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`解析预览结果失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
-      return this.failureResult(error, 'preview')
+      return this.previewResult({})
     }
   }
 
@@ -138,7 +121,8 @@ export default class SwanCI extends BaseCI {
     logger.start(`上传体验版代码到${this.label}后台`)
     logger.info(`本次上传版本号为："${this.version}"，上传描述为："${this.desc}"`)
 
-    const result = await runCommand(this.swanBin, [
+    const result = await runCommand(process.execPath, [
+      this.swanBin,
       'upload',
       '--project-path',
       this.projectPath,
@@ -154,7 +138,7 @@ export default class SwanCI extends BaseCI {
     ])
 
     if (result.exitCode !== 0) {
-      const error = new Error(result.stderr.split('\n')[0] || '上传失败')
+      const error = new Error(result.stderr.trim() || result.stdout.trim() || '上传失败')
       logger.error(`上传失败 ${new Date().toLocaleString()}\n${error.message}`)
       return this.failureResult(error, 'upload')
     }
@@ -162,22 +146,20 @@ export default class SwanCI extends BaseCI {
     try {
       logger.success(`上传成功 ${new Date().toLocaleString()}`)
 
-      const stdout = JSON.parse(result.stdout) as UploadResponse
-      const qrContent = stdout.schemeUrl
+      const stdout = JSON.parse(result.stdout) as Partial<UploadResponse>
+      const qrContent = stdout?.schemeUrl ?? ''
       const uploadQrcodePath = join(this.projectPath, 'upload.png')
 
-      await printQrcode2Terminal(qrContent)
-      await generateQrcodeImageFile(uploadQrcodePath, qrContent)
-      logger.info(`体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是：${qrContent}`)
+      const qrCode = await this.emitQrCode(qrContent, uploadQrcodePath)
+      if (qrCode.qrCodeContent) {
+        logger.info(`体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath || uploadQrcodePath}"，二维码内容是：${qrCode.qrCodeContent}`)
+      }
 
-      return this.uploadResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: uploadQrcodePath,
-      })
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`解析上传结果失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
-      return this.failureResult(error, 'upload')
+      return this.uploadResult({})
     }
   }
 }

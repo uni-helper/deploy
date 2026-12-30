@@ -1,9 +1,13 @@
 #!/usr/bin/env node
+import type { CAC } from 'cac'
+
 import type { DeployAction, Platform } from './constants'
 
 import type { DeployResult, DeployUserConfig } from './types'
-
+import { realpathSync } from 'node:fs'
+import { resolve } from 'node:path'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { cac } from 'cac'
 import { loadConfig } from './config'
 import { PLATFORM_LABELS, PLATFORMS } from './constants'
@@ -11,8 +15,6 @@ import { deploy, normalizePlatforms } from './deploy'
 
 import { logger } from './logger'
 import { version as packageVersion } from './version'
-
-const cli = cac('uni-deploy')
 
 const ACTION_LABELS: Record<DeployAction, string> = {
   upload: '上传',
@@ -69,8 +71,32 @@ function buildInlineConfig(options: CommonCliOptions): DeployUserConfig {
   return inline
 }
 
+const SECRET_KEYS = new Set(['privateKey', 'password', 'token'])
+
+/** 递归脱敏配置对象中的敏感凭据字段 */
+export function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(item => redactSecrets(item))
+  }
+
+  if (value !== null && typeof value === 'object') {
+    const result: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value)) {
+      if (SECRET_KEYS.has(key) && typeof item === 'string' && item.length > 0) {
+        result[key] = '******'
+      }
+      else {
+        result[key] = redactSecrets(item)
+      }
+    }
+    return result
+  }
+
+  return value
+}
+
 /** 解析 --platform 参数，支持逗号分隔与多次传入 */
-function parsePlatformOption(platform: string | string[] | undefined): Platform[] | undefined {
+export function parsePlatformOption(platform: string | string[] | undefined): Platform[] | undefined {
   if (platform === undefined) {
     return undefined
   }
@@ -82,9 +108,11 @@ function parsePlatformOption(platform: string | string[] | undefined): Platform[
     .map(item => item.trim())
     .filter(Boolean)
 
-  return list.length
-    ? normalizePlatforms(list)
-    : undefined
+  if (!list.length) {
+    throw new Error('--platform 参数不能为空，请指定至少一个有效平台')
+  }
+
+  return normalizePlatforms(list)
 }
 
 /**
@@ -160,50 +188,116 @@ async function run(action: DeployAction, options: CommonCliOptions, platform?: P
   }
 }
 
-/* 通用命令：uni-deploy upload / preview / open */
-for (const action of ['upload', 'preview', 'open'] as const) {
-  cli
-    .command(action, COMMAND_DESCRIPTIONS[action])
-    .option('-p, --platform <platform>', `目标平台，多个平台用逗号分隔。可选：${PLATFORMS.join('/')}`)
-    .option('--cwd <dir>', COMMON_OPTIONS['--cwd <dir>'])
-    .option('--config <path>', COMMON_OPTIONS['--config <path>'])
-    .option('--app-version <version>', COMMON_OPTIONS['--app-version <version>'])
-    .option('--desc <desc>', COMMON_OPTIONS['--desc <desc>'])
-    .option('--projectPath <path>', COMMON_OPTIONS['--projectPath <path>'])
-    .action((options: CommonCliOptions) => run(action, options))
-}
+/** 创建 CLI 实例 */
+export function createCli(): CAC {
+  const cli = cac('uni-deploy')
 
-/* 平台命令：uni-deploy upload:mp-weixin */
-for (const platform of PLATFORMS) {
+  /* 通用命令：uni-deploy upload / preview / open */
   for (const action of ['upload', 'preview', 'open'] as const) {
-    const description = action === 'open'
-      ? `打开${PLATFORM_LABELS[platform]}开发者工具`
-      : `${ACTION_LABELS[action]}${PLATFORM_LABELS[platform]}`
-
     cli
-      .command(`${action}:${platform}`, description)
+      .command(action, COMMAND_DESCRIPTIONS[action])
+      .option('-p, --platform <platform>', `目标平台，多个平台用逗号分隔。可选：${PLATFORMS.join('/')}`)
       .option('--cwd <dir>', COMMON_OPTIONS['--cwd <dir>'])
       .option('--config <path>', COMMON_OPTIONS['--config <path>'])
       .option('--app-version <version>', COMMON_OPTIONS['--app-version <version>'])
       .option('--desc <desc>', COMMON_OPTIONS['--desc <desc>'])
       .option('--projectPath <path>', COMMON_OPTIONS['--projectPath <path>'])
-      .action((options: CommonCliOptions) => run(action, options, platform))
+      .action((options: CommonCliOptions) => run(action, options))
   }
+
+  /* 平台命令：uni-deploy upload:mp-weixin */
+  for (const platform of PLATFORMS) {
+    for (const action of ['upload', 'preview', 'open'] as const) {
+      if (platform === 'mp-jd' && action === 'open') {
+        continue
+      }
+
+      const description = action === 'open'
+        ? `打开${PLATFORM_LABELS[platform]}开发者工具`
+        : `${ACTION_LABELS[action]}${PLATFORM_LABELS[platform]}`
+
+      cli
+        .command(`${action}:${platform}`, description)
+        .option('--cwd <dir>', COMMON_OPTIONS['--cwd <dir>'])
+        .option('--config <path>', COMMON_OPTIONS['--config <path>'])
+        .option('--app-version <version>', COMMON_OPTIONS['--app-version <version>'])
+        .option('--desc <desc>', COMMON_OPTIONS['--desc <desc>'])
+        .option('--projectPath <path>', COMMON_OPTIONS['--projectPath <path>'])
+        .action((options: CommonCliOptions) => run(action, options, platform))
+    }
+  }
+
+  /* 查看解析后的配置：uni-deploy config */
+  cli
+    .command('config', '查看解析后的配置')
+    .option('--cwd <dir>', COMMON_OPTIONS['--cwd <dir>'])
+    .option('--config <path>', COMMON_OPTIONS['--config <path>'])
+    .action(async (options: CommonCliOptions) => {
+      const cwd = options.cwd ?? process.cwd()
+
+      try {
+        const config = await loadConfig({}, cwd, {
+          configFile: resolveConfigOption(options),
+        })
+        console.log(JSON.stringify(redactSecrets(config), null, 2))
+      }
+      catch (error) {
+        logger.error(error instanceof Error
+          ? error.message
+          : String(error))
+        process.exitCode = 1
+      }
+    })
+
+  /* 查看支持的平台：uni-deploy platforms */
+  cli
+    .command('platforms', '查看支持的平台')
+    .action(() => {
+      logger.log(`支持的平台：${PLATFORMS.join('、')}`)
+    })
+
+  cli.help()
+  cli.version(packageVersion)
+
+  return cli
 }
 
-/* 查看解析后的配置：uni-deploy config */
-cli
-  .command('config', '查看解析后的配置')
-  .option('--cwd <dir>', COMMON_OPTIONS['--cwd <dir>'])
-  .option('--config <path>', COMMON_OPTIONS['--config <path>'])
-  .action(async (options: CommonCliOptions) => {
-    const cwd = options.cwd ?? process.cwd()
+function hasEmptyPlatformArg(argv: string[]): boolean {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (arg === '--') {
+      break
+    }
+    if (arg === '--platform' || arg === '-p') {
+      const next = argv[i + 1]
+      if (next !== undefined && next.trim() === '') {
+        return true
+      }
+    }
+    else if (
+      (arg.startsWith('--platform=') || arg.startsWith('-p='))
+      && arg.slice(arg.indexOf('=') + 1).trim() === ''
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/** 运行 CLI 参数解析与命令分发 */
+export async function runCli(argv: string[] = process.argv): Promise<void> {
+  const cli = createCli()
+  cli.parse(argv, { run: false })
+
+  if (cli.matchedCommand) {
+    if (hasEmptyPlatformArg(argv.slice(2))) {
+      logger.error('--platform 参数不能为空，请指定至少一个有效平台')
+      process.exitCode = 1
+      return
+    }
 
     try {
-      const config = await loadConfig({}, cwd, {
-        configFile: resolveConfigOption(options),
-      })
-      logger.log(JSON.stringify(config, null, 2))
+      await cli.runMatchedCommand()
     }
     catch (error) {
       logger.error(error instanceof Error
@@ -211,26 +305,31 @@ cli
         : String(error))
       process.exitCode = 1
     }
-  })
-
-/* 查看支持的平台：uni-deploy platforms */
-cli
-  .command('platforms', '查看支持的平台')
-  .action(() => {
-    logger.log(`支持的平台：${PLATFORMS.join('、')}`)
-  })
-
-cli.help()
-cli.version(packageVersion)
-
-cli.parse(process.argv, { run: false })
-
-try {
-  await cli.runMatchedCommand()
+  }
+  else if (!cli.options.help && !cli.options.version) {
+    if (cli.args.length > 0) {
+      logger.error(`未知命令 "${cli.args.join(' ')}"，请运行 uni-deploy --help 查看可用命令`)
+      process.exitCode = 1
+    }
+    else {
+      cli.outputHelp()
+    }
+  }
 }
-catch (error) {
-  logger.error(error instanceof Error
-    ? error.message
-    : String(error))
-  process.exit(1)
+
+function isMainEntry(): boolean {
+  const entry = process.argv[1]
+  if (!entry) {
+    return false
+  }
+  try {
+    return realpathSync(resolve(entry)) === realpathSync(fileURLToPath(import.meta.url))
+  }
+  catch {
+    return false
+  }
+}
+
+if (isMainEntry()) {
+  await runCli(process.argv)
 }
