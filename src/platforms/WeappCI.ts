@@ -62,23 +62,10 @@ export default class WeappCI extends BaseCI {
       return
     }
 
-    try {
-      this.ci = loadPackage('miniprogram-ci', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        `请安装依赖 miniprogram-ci 后重试：\n  npm install -D miniprogram-ci`,
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.ci = loadPackage('miniprogram-ci', this.cwd)
 
-    const { appid, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
-
-    if (!appid) {
-      throw new Error('"mp-weixin" 需要配置 appid')
-    }
+    const { privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+    const appid = this.assertOption(this.options.appid, 'appid')
 
     let privateKey = configuredPrivateKey
     if (!privateKey) {

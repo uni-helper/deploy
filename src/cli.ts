@@ -176,6 +176,10 @@ for (const action of ['upload', 'preview', 'open'] as const) {
 /* 平台命令：uni-deploy upload:mp-weixin */
 for (const platform of PLATFORMS) {
   for (const action of ['upload', 'preview', 'open'] as const) {
+    if (platform === 'mp-jd' && action === 'open') {
+      continue
+    }
+
     const description = action === 'open'
       ? `打开${PLATFORM_LABELS[platform]}开发者工具`
       : `${ACTION_LABELS[action]}${PLATFORM_LABELS[platform]}`

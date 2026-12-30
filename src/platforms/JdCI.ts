@@ -1,3 +1,4 @@
+import type { DeployAction } from '../constants'
 import type { DeployResult, MpJdConfig } from '../types'
 
 import { join } from 'node:path'
@@ -19,24 +20,19 @@ export default class JdCI extends BaseCI {
     return this.platformConfig as MpJdConfig
   }
 
-  init(): void {
+  init(action?: DeployAction): void {
     this.assertProjectPath()
 
-    try {
-      this.jdCi = loadPackage('jd-miniprogram-ci', this.cwd)
+    if (action === 'open') {
+      return
     }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 jd-miniprogram-ci 后重试：\n  npm install -D jd-miniprogram-ci',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+
+    this.assertOption(this.options.privateKey, 'privateKey')
+    this.jdCi = loadPackage('jd-miniprogram-ci', this.cwd)
   }
 
   async open(): Promise<void> {
-    logger.warn('京东小程序不支持 "open" 动作打开开发者工具')
+    throw new Error('京东小程序不支持 "open" 动作打开开发者工具')
   }
 
   async preview(): Promise<DeployResult> {

@@ -50,21 +50,8 @@ export default class SwanCI extends BaseCI {
       return
     }
 
-    if (!this.options.token) {
-      throw new Error('"mp-baidu" 需要配置 token')
-    }
-
-    try {
-      this.swanBin = resolvePackage('swan-toolkit/bin/swan', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 swan-toolkit 后重试：\n  npm install -D swan-toolkit',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.assertOption(this.options.token, 'token')
+    this.swanBin = resolvePackage('swan-toolkit/bin/swan', this.cwd)
   }
 
   /**

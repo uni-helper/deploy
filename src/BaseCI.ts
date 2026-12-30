@@ -72,6 +72,14 @@ export default abstract class BaseCI {
     }
   }
 
+  /** 校验必填字符串配置项 */
+  protected assertOption(value: string | undefined, field: string): string {
+    if (!value?.trim()) {
+      throw new Error(`"${this.platform}" 需要配置 ${field}`)
+    }
+    return value
+  }
+
   /** 把相对 `cwd` 的路径解析为绝对路径 */
   protected resolveFromCwd(path: string): string {
     return resolve(this.cwd, path)
@@ -119,6 +127,7 @@ export default abstract class BaseCI {
    * 默认按上传场景初始化并校验凭据；传入 `'open'` 时只准备打开开发者工具
    * 所需的依赖与路径，不要求上传凭据和预览、上传专用的 CI 包。
    * 这里才去解析各平台的可选依赖，保证依赖缺失时能给出清晰的提示。
+   * 传入 `action` 时可按动作跳过无关依赖与凭据校验；未传时执行完整校验。
    */
   abstract init(action?: DeployAction): void | Promise<void>
 

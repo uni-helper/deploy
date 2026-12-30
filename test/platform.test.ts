@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { PLATFORM_LABELS, PLATFORMS } from '../src/constants'
@@ -89,5 +92,112 @@ describe('createCI', () => {
       'mp-weixin': { appid: 'x' },
     } as any
     expect(() => createCI('mp-weixin', config)).toThrow(/找不到 "mp-weixin" 的构建产物目录/)
+  })
+
+  it('open 动作跳过无关上传依赖与私钥校验', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'uni-deploy-open-'))
+    try {
+      await mkdir(join(cwd, 'dist'))
+      const config = {
+        cwd,
+        'projectPath': 'dist',
+        'mp-weixin': {},
+        'mp-baidu': {},
+        'mp-dingtalk': {},
+        'mp-jd': {},
+      } as any
+
+      for (const platform of [
+        'mp-weixin',
+        'mp-baidu',
+        'mp-dingtalk',
+        'mp-jd',
+      ] as const) {
+        const ci = createCI(platform, config)
+        await expect(Promise.resolve().then(() => ci.init('open'))).resolves.toBeUndefined()
+      }
+    }
+    finally {
+      await rm(cwd, { force: true, recursive: true })
+    }
+  })
+
+  it('京东小程序执行 open 动作时抛出不支持错误', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'uni-deploy-jd-'))
+    try {
+      await mkdir(join(cwd, 'dist'))
+      const ci = createCI('mp-jd', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-jd': {},
+      } as any)
+
+      await ci.init('open')
+      await expect(ci.open()).rejects.toThrow(/不支持 "open"/)
+    }
+    finally {
+      await rm(cwd, { force: true, recursive: true })
+    }
+  })
+
+  it('缺少必填凭据时抛出包含字段名的明确错误', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'uni-deploy-creds-'))
+    try {
+      await mkdir(join(cwd, 'dist'))
+
+      const registerMockPkg = async (name: string) => {
+        const pkgDir = join(cwd, 'node_modules', name)
+        await mkdir(pkgDir, { recursive: true })
+        await writeFile(
+          join(pkgDir, 'package.json'),
+          JSON.stringify({ name, main: 'index.js' }),
+          'utf-8',
+        )
+        await writeFile(join(pkgDir, 'index.js'), 'module.exports = {}', 'utf-8')
+      }
+
+      await registerMockPkg('miniprogram-ci')
+      await registerMockPkg('minidev')
+      await registerMockPkg('tt-ide-cli')
+
+      await expect(Promise.resolve().then(() => createCI('mp-weixin', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-weixin': { privateKey: 'k' },
+      } as any).init('upload'))).rejects.toThrow(/"mp-weixin" 需要配置 appid/)
+
+      await expect(Promise.resolve().then(() => createCI('mp-alipay', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-alipay': { appid: 'a', privateKey: 'k' },
+      } as any).init('upload'))).rejects.toThrow(/"mp-alipay" 需要配置 toolId/)
+
+      await expect(Promise.resolve().then(() => createCI('mp-toutiao', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-toutiao': { email: 'a@b.c' },
+      } as any).init('upload'))).rejects.toThrow(/"mp-toutiao" 需要配置 email 和 password/)
+
+      await expect(Promise.resolve().then(() => createCI('mp-baidu', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-baidu': {},
+      } as any).init('upload'))).rejects.toThrow(/"mp-baidu" 需要配置 token/)
+
+      await expect(Promise.resolve().then(() => createCI('mp-jd', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-jd': {},
+      } as any).init('upload'))).rejects.toThrow(/"mp-jd" 需要配置 privateKey/)
+
+      await expect(Promise.resolve().then(() => createCI('mp-dingtalk', {
+        cwd,
+        'projectPath': 'dist',
+        'mp-dingtalk': { appid: 'd' },
+      } as any).init('upload'))).rejects.toThrow(/"mp-dingtalk" 需要配置 token/)
+    }
+    finally {
+      await rm(cwd, { force: true, recursive: true })
+    }
   })
 })

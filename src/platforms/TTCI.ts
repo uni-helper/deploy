@@ -23,21 +23,11 @@ export default class TTCI extends BaseCI {
   init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
 
-    if (action !== 'open' && (!this.options.email || !this.options.password)) {
+    if (action !== 'open' && (!this.options.email?.trim() || !this.options.password?.trim())) {
       throw new Error('"mp-toutiao" 需要配置 email 和 password')
     }
 
-    try {
-      this.tt = loadPackage('tt-ide-cli', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 tt-ide-cli 后重试：\n  npm install -D tt-ide-cli',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.tt = loadPackage('tt-ide-cli', this.cwd)
   }
 
   private async beforeCheck(): Promise<void> {

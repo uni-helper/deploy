@@ -25,31 +25,16 @@ export default class AlipayCI extends BaseCI {
   init(action: DeployAction = 'upload'): void {
     this.assertProjectPath()
 
-    try {
-      this.minidev = loadPackage('minidev', this.cwd)
-    }
-    catch (error) {
-      throw new Error(
-        '请安装依赖 minidev 后重试：\n  npm install -D minidev',
-        {
-          cause: toError(error),
-        },
-      )
-    }
+    this.minidev = loadPackage('minidev', this.cwd)
 
     // open 只调 minidev.startIde，不需要鉴权私钥、toolId、appid
     if (action === 'open') {
       return
     }
 
-    const { appid, toolId, privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
-
-    if (!appid) {
-      throw new Error('"mp-alipay" 需要配置 appid')
-    }
-    if (!toolId) {
-      throw new Error('"mp-alipay" 需要配置 toolId')
-    }
+    const { privateKey: configuredPrivateKey, privateKeyPath: configuredPrivateKeyPath } = this.options
+    this.assertOption(this.options.appid, 'appid')
+    const toolId = this.assertOption(this.options.toolId, 'toolId')
 
     let privateKey = configuredPrivateKey
     if (!privateKey) {
