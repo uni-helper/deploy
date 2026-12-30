@@ -230,7 +230,7 @@ uni-deploy open --platform mp-weixin
 ### 其它命令
 
 ```sh
-# 查看解析后的配置，便于排查问题
+# 查看解析后的配置（自动脱敏密钥与令牌），便于排查问题
 uni-deploy config
 
 # 查看支持的平台
