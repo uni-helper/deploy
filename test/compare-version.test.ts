@@ -28,4 +28,19 @@ describe('compareVersion', () => {
     expect(() => compareVersion('1.0.0-beta.1', '1.0.0')).not.toThrow()
     expect(() => compareVersion('1.0.0-beta.1', '2.0.0')).not.toThrow()
   })
+
+  it.each([
+    ['v2.0.0', '1.0.0', 1],
+    ['V1.0.0', '1.0.0', 0],
+    ['1.0.0', 'v2.0.0', -1],
+    ['1.0.0-beta.1', '1.0.0', -1],
+    ['1.0.0', '1.0.0-beta.1', 1],
+    ['1.0.0-beta.2', '1.0.0-beta.1', 1],
+    ['1.0.0-alpha.1', '1.0.0-beta.1', -1],
+    ['1.0.0-1', '1.0.0-alpha', -1],
+    ['1.0.0-alpha', '1.0.0-alpha.1', -1],
+    ['1.0.0+build.1', '1.0.0+build.2', 0],
+  ])('semver %s 与 %s 比较应返回 %i', (v1, v2, expected) => {
+    expect(compareVersion(v1, v2)).toBe(expected)
+  })
 })
