@@ -93,7 +93,8 @@ export default class SwanCI extends BaseCI {
     const previewQrcodePath = join(this.projectPath, 'preview.png')
     logger.start(`预览${this.label}`)
 
-    const result = await runCommand(this.swanBin, [
+    const result = await runCommand(process.execPath, [
+      this.swanBin,
       'preview',
       '--project-path',
       this.projectPath,
@@ -138,7 +139,8 @@ export default class SwanCI extends BaseCI {
     logger.start(`上传体验版代码到${this.label}后台`)
     logger.info(`本次上传版本号为："${this.version}"，上传描述为："${this.desc}"`)
 
-    const result = await runCommand(this.swanBin, [
+    const result = await runCommand(process.execPath, [
+      this.swanBin,
       'upload',
       '--project-path',
       this.projectPath,

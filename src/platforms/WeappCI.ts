@@ -20,6 +20,27 @@ function defaultDevToolsPath(): string {
     : 'C:\\Program Files (x86)\\Tencent\\微信web开发者工具'
 }
 
+/** 计算微信开发者工具 `.ide-status` 文件路径，规范化末尾分隔符避免 MD5 失配 */
+export function resolveWeappIdeStatusPath(
+  devToolsInstallPath: string,
+  platform: NodeJS.Platform,
+  homeDir: string,
+): string {
+  const normalized = devToolsInstallPath.replace(/(?<=.)[\\/]+$/, '')
+  const isWindows = platform === 'win32'
+  const installPath = isWindows
+    ? normalized
+    : `${normalized}/Contents/MacOS`
+
+  const md5 = createHash('md5').update(installPath).digest('hex')
+  return join(
+    homeDir,
+    isWindows
+      ? `AppData/Local/微信开发者工具/User Data/${md5}/Default/.ide-status`
+      : `Library/Application Support/微信开发者工具/${md5}/Default/.ide-status`,
+  )
+}
+
 export default class WeappCI extends BaseCI {
   private project: any
 
@@ -34,7 +55,7 @@ export default class WeappCI extends BaseCI {
   async init(action: DeployAction = 'upload'): Promise<void> {
     this.assertProjectPath()
 
-    this.devToolsInstallPath = this.options.devToolsInstallPath || defaultDevToolsPath()
+    this.devToolsInstallPath = (this.options.devToolsInstallPath || defaultDevToolsPath()).replace(/(?<=.)[\\/]+$/, '')
 
     // open 直接调用开发者工具 cli，不需要 miniprogram-ci、appid 和私钥
     if (action === 'open') {
@@ -83,7 +104,7 @@ export default class WeappCI extends BaseCI {
 
   async open(): Promise<void> {
     const isWindows = process.platform === 'win32'
-    const devToolsInstallPath = this.devToolsInstallPath || this.options.devToolsInstallPath || defaultDevToolsPath()
+    const devToolsInstallPath = (this.devToolsInstallPath || this.options.devToolsInstallPath || defaultDevToolsPath()).replace(/(?<=.)[\\/]+$/, '')
     const cliPath = join(
       devToolsInstallPath,
       isWindows ? 'cli.bat' : 'Contents/MacOS/cli',
@@ -109,17 +130,10 @@ export default class WeappCI extends BaseCI {
 
   /** 通过 .ide-status 文件判断开发者工具的服务端口是否开启 */
   private async isIdePortEnabled(devToolsInstallPath: string): Promise<boolean> {
-    const isWindows = process.platform === 'win32'
-    const installPath = isWindows
-      ? devToolsInstallPath
-      : `${devToolsInstallPath}/Contents/MacOS`
-
-    const md5 = createHash('md5').update(installPath).digest('hex')
-    const ideStatusFile = join(
+    const ideStatusFile = resolveWeappIdeStatusPath(
+      devToolsInstallPath,
+      process.platform,
       homedir(),
-      isWindows
-        ? `AppData/Local/微信开发者工具/User Data/${md5}/Default/.ide-status`
-        : `Library/Application Support/微信开发者工具/${md5}/Default/.ide-status`,
     )
 
     if (!existsSync(ideStatusFile)) {
