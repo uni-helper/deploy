@@ -11,7 +11,7 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 
 import { loadPackage } from '../utils/npm'
-import { generateQrcodeImageFile, printQrcode2Terminal, readQrcodeImageContent } from '../utils/qrcode'
+import { readQrcodeImageContent } from '../utils/qrcode'
 
 /** 微信开发者工具的默认安装路径 */
 function defaultDevToolsPath(): string {
@@ -176,17 +176,21 @@ export default class WeappCI extends BaseCI {
       let qrContent = ''
       try {
         qrContent = await readQrcodeImageContent(previewQrcodePath)
-        await printQrcode2Terminal(qrContent)
-        logger.info(`预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是：${qrContent}`)
       }
       catch (error) {
         logger.error(`获取预览二维码失败：${toError(error).message}`)
       }
 
-      return this.previewResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: previewQrcodePath,
+      const qrCode = await this.emitQrCode(qrContent, previewQrcodePath, {
+        print: true,
+        writeFile: false,
       })
+
+      if (qrCode.qrCodeContent) {
+        logger.info(`预览二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是：${qrCode.qrCodeContent}`)
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
@@ -215,18 +219,14 @@ export default class WeappCI extends BaseCI {
       const qrContent = `https://open.weixin.qq.com/sns/getexpappinfo?appid=${this.options.appid}#wechat-redirect`
       const uploadQrcodePath = join(this.projectPath, 'upload.png')
 
-      try {
-        await printQrcode2Terminal(qrContent)
-        await generateQrcodeImageFile(uploadQrcodePath, qrContent)
-        logger.info(`体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrContent}"`)
-        logger.info('可能需要您前往微信后台，将当前上传版本设置为"体验版"')
-        logger.info('若本次上传的 robot 机器人和上次一致，并且之前已经在微信后台设置其为"体验版"，则本次无需再次设置')
+      const qrCode = await this.emitQrCode(qrContent, uploadQrcodePath)
+      if (qrCode.qrCodeLocalPath) {
+        logger.info(`体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath}"，二维码内容是："${qrCode.qrCodeContent}"`)
       }
-      catch (error) {
-        logger.error(`体验二维码生成失败：${toError(error).message}`)
-      }
+      logger.info('可能需要您前往微信后台，将当前上传版本设置为"体验版"')
+      logger.info('若本次上传的 robot 机器人和上次一致，并且之前已经在微信后台设置其为"体验版"，则本次无需再次设置')
 
-      return this.uploadResult({ qrCodeContent: qrContent, qrCodeLocalPath: uploadQrcodePath })
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`上传失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

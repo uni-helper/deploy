@@ -6,8 +6,6 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 import { loadPackage } from '../utils/npm'
 
-import { printQrcode2Terminal } from '../utils/qrcode'
-
 /**
  * 字节跳动（抖音）小程序 CI。
  *
@@ -69,19 +67,21 @@ export default class TTCI extends BaseCI {
         ideConfig: { skipDomainCheck: this.options.setting?.skipDomainCheck },
       })
 
-      const qrContent = previewResult.shortUrl ?? ''
-      await printQrcode2Terminal(qrContent)
-      logger.info(
-        `预览二维码已生成，存储在："${previewQrcodePath}"，二维码内容是：${qrContent}${
-          previewResult.expireTime
-            ? `，过期时间：${new Date(previewResult.expireTime * 1000).toLocaleString()}`
-            : ''}`,
-      )
-
-      return this.previewResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: previewQrcodePath,
+      const qrContent = previewResult?.shortUrl ?? ''
+      const qrCode = await this.emitQrCode(qrContent, previewQrcodePath, {
+        print: true,
+        writeFile: false,
       })
+      if (qrCode.qrCodeContent) {
+        logger.info(
+          `预览二维码已生成，存储在："${qrCode.qrCodeLocalPath || previewQrcodePath}"，二维码内容是：${qrCode.qrCodeContent}${
+            previewResult?.expireTime
+              ? `，过期时间：${new Date(previewResult.expireTime * 1000).toLocaleString()}`
+              : ''}`,
+        )
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)
@@ -105,19 +105,21 @@ export default class TTCI extends BaseCI {
         copyToClipboard: false,
       })
 
-      const qrContent = uploadResult.shortUrl ?? ''
-      await printQrcode2Terminal(qrContent)
-      logger.info(
-        `体验版二维码已生成，存储在："${uploadQrcodePath}"，二维码内容是："${qrContent}"${
-          uploadResult.expireTime
-            ? `，过期时间：${new Date(uploadResult.expireTime * 1000).toLocaleString()}`
-            : ''}`,
-      )
-
-      return this.uploadResult({
-        qrCodeContent: qrContent,
-        qrCodeLocalPath: uploadQrcodePath,
+      const qrContent = uploadResult?.shortUrl ?? ''
+      const qrCode = await this.emitQrCode(qrContent, uploadQrcodePath, {
+        print: true,
+        writeFile: false,
       })
+      if (qrCode.qrCodeContent) {
+        logger.info(
+          `体验版二维码已生成，存储在："${qrCode.qrCodeLocalPath || uploadQrcodePath}"，二维码内容是："${qrCode.qrCodeContent}"${
+            uploadResult?.expireTime
+              ? `，过期时间：${new Date(uploadResult.expireTime * 1000).toLocaleString()}`
+              : ''}`,
+        )
+      }
+
+      return this.uploadResult(qrCode)
     }
     catch (error) {
       logger.error(`上传失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

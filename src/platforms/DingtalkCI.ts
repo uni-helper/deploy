@@ -8,7 +8,6 @@ import BaseCI, { toError } from '../BaseCI'
 import { logger } from '../logger'
 
 import { loadPackage } from '../utils/npm'
-import { generateQrcodeImageFile } from '../utils/qrcode'
 
 /**
  * 钉钉小程序 CI。
@@ -130,13 +129,15 @@ export default class DingtalkCI extends BaseCI {
       })
 
       const previewQrcodePath = join(this.projectPath, 'preview.png')
-      await generateQrcodeImageFile(previewQrcodePath, previewUrl)
-      logger.info(`预览版二维码已生成，存储在："${previewQrcodePath}"，二维码内容是："${previewUrl}"`)
-
-      return this.previewResult({
-        qrCodeContent: previewUrl,
-        qrCodeLocalPath: previewQrcodePath,
+      const qrCode = await this.emitQrCode(previewUrl ?? '', previewQrcodePath, {
+        print: false,
+        writeFile: true,
       })
+      if (qrCode.qrCodeLocalPath) {
+        logger.info(`预览版二维码已生成，存储在："${qrCode.qrCodeLocalPath}"，二维码内容是："${qrCode.qrCodeContent}"`)
+      }
+
+      return this.previewResult(qrCode)
     }
     catch (error) {
       logger.error(`预览失败 ${new Date().toLocaleString()}\n${toError(error).message}`)

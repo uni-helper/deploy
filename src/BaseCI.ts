@@ -8,6 +8,7 @@ import { CONFIG_DEPLOY_KEY, CONFIG_FILE_NAME, PLATFORM_LABELS } from './constant
 
 import { logger } from './logger'
 import { runCommand } from './utils/exec'
+import { generateQrcodeImageFile, printQrcode2Terminal } from './utils/qrcode'
 
 /**
  * 各平台 CI 的抽象基类。
@@ -83,6 +84,53 @@ export default abstract class BaseCI {
   /** 把相对 `cwd` 的路径解析为绝对路径 */
   protected resolveFromCwd(path: string): string {
     return resolve(this.cwd, path)
+  }
+
+  /** 输出并落盘二维码，空内容或后处理失败时记录日志而不中断已完成的部署 */
+  protected async emitQrCode(
+    content: string,
+    outputPath: string,
+    options: { print?: boolean, writeFile?: boolean } = {},
+  ): Promise<QrCodeResult> {
+    const shouldPrint = options.print ?? true
+    const shouldWriteFile = options.writeFile ?? true
+
+    if (!content) {
+      return {
+        qrCodeContent: '',
+        qrCodeLocalPath: !shouldWriteFile && existsSync(outputPath)
+          ? outputPath
+          : '',
+      }
+    }
+
+    if (shouldPrint) {
+      try {
+        await printQrcode2Terminal(content)
+      }
+      catch (error) {
+        logger.error(`打印二维码失败：${toError(error).message}`)
+      }
+    }
+
+    let localPath = ''
+    if (shouldWriteFile) {
+      try {
+        await generateQrcodeImageFile(outputPath, content)
+        localPath = outputPath
+      }
+      catch (error) {
+        logger.error(`生成二维码图片失败：${toError(error).message}`)
+      }
+    }
+    else if (existsSync(outputPath)) {
+      localPath = outputPath
+    }
+
+    return {
+      qrCodeContent: content,
+      qrCodeLocalPath: localPath,
+    }
   }
 
   /** 记录一次成功的预览结果 */
