@@ -102,6 +102,13 @@ describe('loadConfig', () => {
   })
 
   it('显式指定 configFile 时只读取该文件', async () => {
+    loadConfigMock.mockResolvedValue({
+      config: {},
+      sources: [
+        join(cwd, 'custom.config.ts'),
+      ],
+    })
+
     await loadConfig({}, cwd, { configFile: 'custom.config.ts' })
 
     expect(loadConfigMock).toHaveBeenCalledWith(
@@ -114,6 +121,14 @@ describe('loadConfig', () => {
         ],
       }),
     )
+  })
+
+  it('显式指定不存在的 configFile 时抛出错误', async () => {
+    loadConfigMock.mockResolvedValue({ config: undefined, sources: [] })
+
+    await expect(
+      loadConfig({}, cwd, { configFile: 'missing.config.ts' }),
+    ).rejects.toThrow(/找不到指定的配置文件.*missing\.config\.ts/)
   })
 
   it('未指定 configFile 时读取 unh.config.* 的全部扩展名', async () => {
@@ -181,6 +196,143 @@ describe('loadConfig', () => {
 
     // 未配置的平台不应留下空对象，否则会被误判为"已配置"
     expect(resolvePlatforms(config)).toEqual(['mp-weixin'])
+  })
+
+  it('环境变量中的密钥与配置文件中的平台字段深度合并', async () => {
+    const prevKey = process.env.MP_WEIXIN_PRIVATE_KEY
+    process.env.MP_WEIXIN_PRIVATE_KEY = 'env-private-key'
+
+    try {
+      loadConfigMock.mockResolvedValue({
+        config: {
+          deploy: {
+            'mp-weixin': { appid: 'wx0000000000000000', robot: 3 },
+          },
+        },
+        sources: [
+          join(cwd, 'unh.config.ts'),
+        ],
+      })
+
+      const config = await loadConfig({}, cwd)
+
+      expect(config['mp-weixin']).toEqual({
+        appid: 'wx0000000000000000',
+        privateKey: 'env-private-key',
+        robot: 3,
+      })
+    }
+    finally {
+      if (prevKey === undefined) {
+        delete process.env.MP_WEIXIN_PRIVATE_KEY
+      }
+      else {
+        process.env.MP_WEIXIN_PRIVATE_KEY = prevKey
+      }
+    }
+  })
+
+  it('内联配置局部覆盖平台与嵌套 setting 字段时保留其余字段', async () => {
+    loadConfigMock.mockResolvedValue({
+      config: {
+        deploy: {
+          'mp-weixin': {
+            appid: 'wx123',
+            privateKeyPath: 'key/wx.key',
+            setting: {
+              es6: false,
+              minify: true,
+            },
+          },
+        },
+      },
+      sources: [
+        join(cwd, 'unh.config.ts'),
+      ],
+    })
+
+    const config = await loadConfig({
+      'mp-weixin': {
+        robot: 2,
+        setting: {
+          es6: true,
+        },
+      },
+    } as any, cwd)
+
+    expect(config['mp-weixin']).toEqual({
+      appid: 'wx123',
+      privateKeyPath: 'key/wx.key',
+      robot: 2,
+      setting: {
+        es6: true,
+        minify: true,
+      },
+    })
+  })
+
+  it('按 cwd 加载 .env 并支持变量展开，同时不污染全局 process.env', async () => {
+    const uniqueKey = 'MP_WEIXIN_PRIVATE_KEY'
+    const prevKey = process.env[uniqueKey]
+    const prevBase = process.env.TEST_UNI_DEPLOY_KEY_BASE
+    delete process.env[uniqueKey]
+    delete process.env.TEST_UNI_DEPLOY_KEY_BASE
+
+    try {
+      await writeFile(
+        join(cwd, '.env'),
+        [
+          'TEST_UNI_DEPLOY_KEY_BASE=from-cwd-env',
+          'MP_WEIXIN_PRIVATE_KEY=$TEST_UNI_DEPLOY_KEY_BASE-secret',
+          'MP_BAIDU_TOKEN=',
+        ].join('\n'),
+        'utf-8',
+      )
+
+      const config = await loadConfig({}, cwd, { configFile: false })
+
+      expect(config['mp-weixin']).toEqual({
+        privateKey: 'from-cwd-env-secret',
+      })
+      expect(config['mp-baidu']).toBeUndefined()
+      expect(resolvePlatforms(config)).toEqual(['mp-weixin'])
+      expect(process.env[uniqueKey]).toBeUndefined()
+      expect(process.env.TEST_UNI_DEPLOY_KEY_BASE).toBeUndefined()
+    }
+    finally {
+      if (prevKey === undefined) {
+        delete process.env[uniqueKey]
+      }
+      else {
+        process.env[uniqueKey] = prevKey
+      }
+      if (prevBase === undefined) {
+        delete process.env.TEST_UNI_DEPLOY_KEY_BASE
+      }
+      else {
+        process.env.TEST_UNI_DEPLOY_KEY_BASE = prevBase
+      }
+    }
+  })
+
+  it('空字符串环境变量不会误激活未配置平台', async () => {
+    const prevToken = process.env.MP_BAIDU_TOKEN
+    process.env.MP_BAIDU_TOKEN = ''
+
+    try {
+      const config = await loadConfig({}, cwd, { configFile: false })
+
+      expect(config['mp-baidu']).toBeUndefined()
+      expect(resolvePlatforms(config)).toEqual([])
+    }
+    finally {
+      if (prevToken === undefined) {
+        delete process.env.MP_BAIDU_TOKEN
+      }
+      else {
+        process.env.MP_BAIDU_TOKEN = prevToken
+      }
+    }
   })
 })
 

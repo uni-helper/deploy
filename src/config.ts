@@ -46,6 +46,41 @@ export function defineConfig(config: DeployConfigFile): DeployConfigFile {
   return config
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value === undefined || value === ''
+    ? undefined
+    : value
+}
+
+/** 递归合并普通对象，跳过 `undefined`，数组与原始值直接覆盖 */
+function mergeObjects(...sources: Array<Record<string, any>>): Record<string, any> {
+  const result: Record<string, any> = {}
+
+  for (const source of sources) {
+    for (const [key, value] of Object.entries(source)) {
+      if (value === undefined) {
+        continue
+      }
+
+      if (isPlainObject(value) && isPlainObject(result[key])) {
+        result[key] = mergeObjects(result[key], value)
+      }
+      else if (isPlainObject(value)) {
+        result[key] = mergeObjects(value)
+      }
+      else {
+        result[key] = value
+      }
+    }
+  }
+
+  return result
+}
+
 /**
  * 从环境变量读取配置。
  *
@@ -53,35 +88,49 @@ export function defineConfig(config: DeployConfigFile): DeployConfigFile {
  *
  * 仅供内部使用；外部调用方请使用 `loadConfig`。
  */
-function loadEnvConfig(): DeployUserConfig {
-  // quiet 避免 dotenv 在每次加载时打印提示
-  expand(loadDotenv({ quiet: true }))
+function loadEnvConfig(cwd: string): DeployUserConfig {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) {
+      env[key] = value
+    }
+  }
+
+  // quiet 避免 dotenv 在每次加载时打印提示；使用独立 processEnv 避免污染全局 process.env
+  const loaded = loadDotenv({
+    path: resolve(cwd, '.env'),
+    processEnv: env,
+    quiet: true,
+  })
+  if (loaded.parsed) {
+    expand({ ...loaded, processEnv: env })
+  }
 
   return {
     'mp-weixin': {
-      appid: process.env.MP_WEIXIN_APPID,
-      privateKey: process.env.MP_WEIXIN_PRIVATE_KEY,
-      privateKeyPath: process.env.MP_WEIXIN_PRIVATE_KEY_PATH,
+      appid: nonEmpty(env.MP_WEIXIN_APPID),
+      privateKey: nonEmpty(env.MP_WEIXIN_PRIVATE_KEY),
+      privateKeyPath: nonEmpty(env.MP_WEIXIN_PRIVATE_KEY_PATH),
     },
     'mp-alipay': {
-      appid: process.env.MP_ALIPAY_APPID,
-      privateKey: process.env.MP_ALIPAY_PRIVATE_KEY,
-      privateKeyPath: process.env.MP_ALIPAY_PRIVATE_KEY_PATH,
-      toolId: process.env.MP_ALIPAY_TOOL_ID,
+      appid: nonEmpty(env.MP_ALIPAY_APPID),
+      privateKey: nonEmpty(env.MP_ALIPAY_PRIVATE_KEY),
+      privateKeyPath: nonEmpty(env.MP_ALIPAY_PRIVATE_KEY_PATH),
+      toolId: nonEmpty(env.MP_ALIPAY_TOOL_ID),
     },
     'mp-toutiao': {
-      email: process.env.MP_TOUTIAO_EMAIL,
-      password: process.env.MP_TOUTIAO_PASSWORD,
+      email: nonEmpty(env.MP_TOUTIAO_EMAIL),
+      password: nonEmpty(env.MP_TOUTIAO_PASSWORD),
     },
     'mp-baidu': {
-      token: process.env.MP_BAIDU_TOKEN,
+      token: nonEmpty(env.MP_BAIDU_TOKEN),
     },
     'mp-jd': {
-      privateKey: process.env.MP_JD_PRIVATE_KEY,
+      privateKey: nonEmpty(env.MP_JD_PRIVATE_KEY),
     },
     'mp-dingtalk': {
-      appid: process.env.MP_DINGTALK_APPID,
-      token: process.env.MP_DINGTALK_TOKEN,
+      appid: nonEmpty(env.MP_DINGTALK_APPID),
+      token: nonEmpty(env.MP_DINGTALK_TOKEN),
     },
   } as DeployUserConfig
 }
@@ -148,18 +197,15 @@ export async function loadConfig(
   cwd: string = process.cwd(),
   options: LoadConfigOptions = {},
 ): Promise<ResolvedConfig> {
-  const envConfig = loadEnvConfig()
+  const envConfig = loadEnvConfig(cwd)
 
   const fileConfig = options.configFile === false
     ? {}
     : await loadConfigFile(cwd, options.configFile)
 
-  const merged = pruneUndefined({
-    ...defaultConfig,
-    ...envConfig,
-    ...fileConfig,
-    ...inlineConfig,
-  } as Record<string, any>) as ResolvedConfig
+  const merged = pruneUndefined(
+    mergeObjects(defaultConfig, envConfig, fileConfig, inlineConfig),
+  ) as ResolvedConfig
 
   // 版本号与描述兜底：配置 > manifest.json / package.json > 默认描述
   merged.cwd = cwd
@@ -179,7 +225,7 @@ export async function loadConfig(
  * @param configFile 自定义配置文件路径
  */
 async function loadConfigFile(cwd: string, configFile?: string): Promise<DeployUserConfig> {
-  const sources = configFile
+  const configSources = configFile
     ? [
         {
           files: configFile,
@@ -190,18 +236,13 @@ async function loadConfigFile(cwd: string, configFile?: string): Promise<DeployU
         { files: CONFIG_FILE_NAME, extensions: CONFIG_FILE_EXTENSIONS },
       ]
 
+  let loaded: Awaited<ReturnType<typeof loadUnconfig<DeployConfigFile>>>
   try {
-    const { config } = await loadUnconfig<DeployConfigFile>({
+    loaded = await loadUnconfig<DeployConfigFile>({
       cwd,
-      sources,
+      sources: configSources,
       merge: true,
     })
-
-    const deploy = config?.[CONFIG_DEPLOY_KEY]
-
-    return deploy != null && typeof deploy === 'object' && !Array.isArray(deploy)
-      ? deploy as DeployUserConfig
-      : {}
   }
   catch (error) {
     // 配置文件里抛错时应当中断，而不是静默降级
@@ -212,6 +253,16 @@ async function loadConfigFile(cwd: string, configFile?: string): Promise<DeployU
       { cause: error },
     )
   }
+
+  if (configFile && loaded.sources.length === 0) {
+    throw new Error(`找不到指定的配置文件：${resolve(cwd, configFile)}`)
+  }
+
+  const deploy = loaded.config?.[CONFIG_DEPLOY_KEY]
+
+  return isPlainObject(deploy)
+    ? deploy as DeployUserConfig
+    : {}
 }
 
 /**
