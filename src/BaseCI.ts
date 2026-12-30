@@ -157,7 +157,13 @@ export function toError(error: unknown): Error {
   if (error instanceof Error) {
     return error
   }
-  return new Error(typeof error === 'string'
-    ? error
-    : JSON.stringify(error))
+  if (typeof error === 'string') {
+    return new Error(error)
+  }
+  try {
+    return new Error(JSON.stringify(error) ?? String(error))
+  }
+  catch {
+    return new Error(String(error))
+  }
 }

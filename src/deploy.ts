@@ -2,6 +2,7 @@ import type BaseCI from './BaseCI'
 import type { DeployAction, Platform } from './constants'
 import type { DeployHooks, DeployOptions, DeployResult, DeployUserConfig, ResolvedConfig } from './types'
 import process from 'node:process'
+import { toError } from './BaseCI'
 import { loadConfig, resolvePlatforms } from './config'
 import { CONFIG_DEPLOY_KEY, CONFIG_FILE_NAME, PLATFORM_LABELS, PLATFORMS } from './constants'
 import { logger } from './logger'
@@ -82,12 +83,15 @@ async function triggerHook(
   result: DeployResult,
   options: DeployHooks,
 ): Promise<void> {
-  const hook = result.action === 'preview'
-    ? options.onPreviewComplete
-    : options.onUploadComplete
+  if (result.action === 'preview') {
+    if (typeof options.onPreviewComplete === 'function') {
+      await options.onPreviewComplete(result)
+    }
+    return
+  }
 
-  if (typeof hook === 'function') {
-    await hook(result)
+  if (result.action === 'upload' && typeof options.onUploadComplete === 'function') {
+    await options.onUploadComplete(result)
   }
 }
 
@@ -117,11 +121,15 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
   const config = await loadConfig(inlineConfig, cwd, { configFile: options.configFile })
   const action = options.action ?? 'upload'
 
-  const platforms = options.platform
-    ? normalizePlatforms(Array.isArray(options.platform)
+  const rawPlatforms = options.platform
+    ? (Array.isArray(options.platform)
         ? options.platform
         : [options.platform])
     : resolvePlatforms(config)
+
+  const platforms = [
+    ...new Set(normalizePlatforms(rawPlatforms)),
+  ]
 
   if (!platforms.length) {
     throw new Error(
@@ -135,7 +143,7 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
   for (const platform of platforms) {
     logger.start(`开始${actionLabel(action)} ${PLATFORM_LABELS[platform]}`)
 
-    let ci: BaseCI
+    let ci: BaseCI | undefined
     try {
       // open 不要求配置 deploy.<platform>，缺省平台配置按空对象兜底
       const ciConfig = action === 'open' && config[platform] == null
@@ -145,7 +153,7 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
       await ci.init(action)
     }
     catch (error) {
-      const result = failure(platform, action, config, error)
+      const result = failure(platform, action, config, error, ci)
       // 初始化阶段尚未进入平台实现，错误需要在这里打印
       logger.error(`【${PLATFORM_LABELS[platform]}】${result.error?.message}`)
       results.push(result)
@@ -160,7 +168,7 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
         results.push(success(platform, action, ci))
       }
       catch (error) {
-        const result = failure(platform, action, config, error)
+        const result = failure(platform, action, config, error, ci)
         logger.error(`【${PLATFORM_LABELS[platform]}】打开开发者工具失败：${result.error?.message}`)
         results.push(result)
       }
@@ -174,7 +182,7 @@ export async function deploy(options: DeployOptions = {}): Promise<DeployResult[
         : await ci.upload()
     }
     catch (error) {
-      result = failure(platform, action, config, error)
+      result = failure(platform, action, config, error, ci)
     }
 
     if (result.success) {
@@ -249,18 +257,17 @@ function failure(
   action: DeployAction,
   config: ResolvedConfig,
   error: unknown,
+  ci?: BaseCI,
 ): DeployResult {
-  const caught = error instanceof Error
-    ? error
-    : new Error(String(error))
+  const caught = toError(error)
 
   return {
     platform,
     action,
     success: false,
-    version: config.version ?? '',
-    desc: config.desc ?? '',
-    projectPath: '',
+    version: ci?.version ?? config[platform]?.version ?? config.version ?? '',
+    desc: ci?.desc ?? config[platform]?.desc ?? config.desc ?? '',
+    projectPath: ci?.projectPath ?? '',
     qrCodeContent: '',
     qrCodeLocalPath: '',
     error: caught,
